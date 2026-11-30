@@ -324,8 +324,17 @@ export function isRootStorageDirectoryPresent(): Promise<boolean> {
  */
 export async function removeStorageDirectory() {
   const rootStorageDir = getRootStorageDirectory();
-  if (!(await isDirectoryPresent(rootStorageDir))) {
-    return;
+  // `stat`, not `lstat`: a storage directory that is a symlink to a volume
+  // still has to be emptied. Its entries are removed without following links.
+  try {
+    if (!(await fs.stat(rootStorageDir)).isDirectory()) {
+      return;
+    }
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      return;
+    }
+    throw err;
   }
 
   const entries = await fs.readdir(rootStorageDir);
