@@ -14,7 +14,7 @@ import {
 } from '@jupiterone/integration-sdk-core';
 
 import {
-  DEFAULT_STORAGE_DIRECTORY_NAME,
+  getRootStorageDirectory,
   getRootStorageDirectorySize,
   isCompressionEnabled,
   isRootStorageDirectoryPresent,
@@ -273,11 +273,7 @@ export async function executeWithContext<
             OnDiskDuplicateKeyTracker,
           } = require('./onDiskDuplicateKeyTracker');
           duplicateKeyTracker = new OnDiskDuplicateKeyTracker({
-            filepath: path.join(
-              process.cwd(),
-              DEFAULT_STORAGE_DIRECTORY_NAME,
-              'key-tracker.db',
-            ),
+            filepath: path.join(getRootStorageDirectory(), 'key-tracker.db'),
           });
         } catch (err) {
           logger.warn(

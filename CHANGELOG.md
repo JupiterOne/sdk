@@ -9,6 +9,19 @@ and this project adheres to
 
 # Unreleased
 
+## Fixed
+
+- runtime: a run empties the storage directory (`.j1-integration`) when it
+  starts instead of deleting it. Deleting it failed when the directory is a
+  mounted volume (`EBUSY`) or its parent is read-only (`EACCES`), which is how a
+  Kubernetes collector job pod runs as non-root with a read-only root
+  filesystem. Every run then aborted before its first step. A storage directory
+  that is a symlink to a directory is now emptied too (before, it was skipped
+  and the previous run's files stayed).
+- runtime: the on-disk duplicate key tracker (`USE_ON_DISK_DKT`) writes
+  `key-tracker.db` inside the storage directory in use, rather than always under
+  `<cwd>/.j1-integration`.
+
 # 18.3.0 - 2026-11-11
 
 ## Changed
