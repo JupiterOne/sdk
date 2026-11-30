@@ -315,12 +315,22 @@ export function isRootStorageDirectoryPresent(): Promise<boolean> {
 }
 
 /**
- * Wipes the storage directory clean
+ * Wipes the storage directory clean.
+ *
+ * Empties the directory instead of deleting it, so it can be a mount point:
+ * a Kubernetes job pod with a read-only root filesystem mounts a writable
+ * volume there, and `rmdir` on a mount point fails with EBUSY, which used to
+ * abort every run before its first step.
  */
 export async function removeStorageDirectory() {
   const rootStorageDir = getRootStorageDirectory();
-  if (await isDirectoryPresent(rootStorageDir)) {
-    await removeDirectory(rootStorageDir);
+  if (!(await isDirectoryPresent(rootStorageDir))) {
+    return;
+  }
+
+  const entries = await fs.readdir(rootStorageDir);
+  for (const entry of entries) {
+    await removeDirectory(path.join(rootStorageDir, entry));
   }
 }
 
