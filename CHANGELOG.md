@@ -9,6 +9,8 @@ and this project adheres to
 
 # Unreleased
 
+# 18.3.1 - 2026-11-30
+
 ## Fixed
 
 - runtime: a run empties the storage directory (`.j1-integration`) when it
