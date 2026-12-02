@@ -9,6 +9,8 @@ and this project adheres to
 
 # Unreleased
 
+# 18.3.2 - 2026-12-02
+
 ## Fixed
 
 - runtime: the logger's `err` serializer no longer runs `util.inspect` over the
