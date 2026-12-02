@@ -9,6 +9,19 @@ and this project adheres to
 
 # Unreleased
 
+## Fixed
+
+- runtime: the logger's `err` serializer no longer runs `util.inspect` over the
+  error, which could include request headers held by an HTTP client error in the
+  `cause` chain. It writes `name`, `message`, `stack`, `code` and `signal` as
+  before, adds `status`, `statusText`, `method`, `url` and `endpoint` where the
+  error has them (URLs without query string or credentials), and nests up to
+  five causes under `cause`. String fields and event descriptions have
+  `Authorization`, `X-Api-Key`, `Bearer`/`Basic`/`SSWS`/`Token token=` values
+  and credential query parameters replaced with `[REDACTED]`. An `err` value
+  that is not an `Error` is reduced to the same fields instead of being logged
+  as is.
+
 # 18.3.1 - 2026-11-30
 
 ## Fixed

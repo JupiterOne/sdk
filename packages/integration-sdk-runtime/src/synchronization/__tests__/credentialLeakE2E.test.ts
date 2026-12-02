@@ -64,11 +64,7 @@ AHIJuJyfWwc7b0GMP4kgYT10iVeuBss9G8wrdslp8aKH05uQRvrGYhB92q14bAix
 p3qCv6FBCsX14XYwDA==
 -----END CERTIFICATE-----`;
 
-/**
- * Proves the undici-backed sync client does not leak the bearer token even
- * under the (unchanged) depth-10 err serializer: undici errors carry no live
- * socket, so there is nothing for inspect to walk into.
- */
+/** Proves the undici-backed sync client does not leak the bearer token. */
 describe('sync client (undici) does not leak credentials over TLS', () => {
   test('sustained 503s do not leak the bearer token', async () => {
     const server = https.createServer(

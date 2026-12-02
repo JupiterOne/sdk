@@ -1,5 +1,4 @@
 import Logger from 'bunyan';
-import { inspect } from 'util';
 import { EventEmitter } from 'events';
 import { randomUUID as uuid } from 'crypto';
 
@@ -32,6 +31,8 @@ import {
   PublishMetricOptions,
   StepLogAdditionalContext,
 } from '@jupiterone/integration-sdk-core';
+
+import { redactCredentials, serializeError } from './serializeError';
 
 export * from './registerEventHandlers';
 
@@ -80,16 +81,7 @@ export function createLogger<
     name,
     level: (process.env.LOG_LEVEL || 'info') as Logger.LogLevel,
     serializers: {
-      err: function (err) {
-        if (!err || !err.stack) return err;
-        return {
-          message: err.message,
-          name: err.name,
-          stack: inspect(err, false, 10),
-          code: err.code,
-          signal: err.signal,
-        };
-      },
+      err: serializeError,
     },
   };
 
@@ -472,6 +464,10 @@ export class IntegrationLogger
   publishEvent(event: PublishEventInput) {
     return this.emit('event', {
       ...event,
+      description:
+        typeof event.description === 'string'
+          ? redactCredentials(event.description)
+          : event.description,
       level: event.level || PublishEventLevel.Info,
     });
   }
@@ -566,6 +562,6 @@ export function createErrorEventDescription(
 
   return {
     errorId,
-    description: `${message} (${errorDetails})`,
+    description: redactCredentials(`${message} (${errorDetails})`),
   };
 }
