@@ -120,7 +120,7 @@ function expectNoSecrets(serialized: string) {
 }
 
 describe('serializeError', () => {
-  test('fixture leaks every secret through util.inspect', async () => {
+  test('util.inspect of the fixture includes every secret', async () => {
     const wrapped = new Error('Provider authentication failed', {
       cause: await createAxiosShapedError(),
     });

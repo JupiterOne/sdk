@@ -64,9 +64,9 @@ AHIJuJyfWwc7b0GMP4kgYT10iVeuBss9G8wrdslp8aKH05uQRvrGYhB92q14bAix
 p3qCv6FBCsX14XYwDA==
 -----END CERTIFICATE-----`;
 
-/** Proves the undici-backed sync client does not leak the bearer token. */
-describe('sync client (undici) does not leak credentials over TLS', () => {
-  test('sustained 503s do not leak the bearer token', async () => {
+/** Proves upload error logs from the undici-backed sync client redact the bearer token. */
+describe('sync client (undici) credential redaction over TLS', () => {
+  test('sustained 503s keep the bearer token out of logs', async () => {
     const server = https.createServer(
       { key: TLS_KEY, cert: TLS_CERT },
       (_req, res) => {
