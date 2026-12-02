@@ -41,8 +41,10 @@ through `JSON.stringify`, since axios errors serialize their request config.
 
 ## What it does not cover
 
-- Errors or request objects logged under a field other than `err`; callers must
-  log `{ err }` or pick fields themselves.
+- Errors or request objects logged under a field other than `err`, e.g.
+  `logger.info({ error: axiosErr })`: the serializer never sees them and axios
+  `toJSON` includes the request config. Callers must log `{ err }` or pick
+  fields themselves.
 - Response bodies, entity data, and integration instance config (masked
   separately by the instance config serializer).
 - Loggers integrations create outside the SDK.
