@@ -23,6 +23,7 @@
     "prepack": "npm run build:dist"
   },
   "devDependencies": {
+    "@jupiterone/data-model": "^0.62.0",
     "@types/node": "^18.17.0",
     "ts-node": "10.9.2",
     "typescript": "5.5.2"
@@ -31,5 +32,8 @@
     "ajv": "^8.12.0",
     "ajv-formats": "^3.0.1",
     "prettier": "^3.2.5"
+  },
+  "peerDependencies": {
+    "@jupiterone/data-model": ">= 0.62.0"
   }
 }
