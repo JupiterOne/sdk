@@ -49,8 +49,7 @@ async function getErrorBody(
 ) {
   let errorBody: string | undefined;
   try {
-    const clonedResponse = response.clone();
-    errorBody = await clonedResponse.text();
+    errorBody = await response.text();
     if (logErrorBody) {
       logger.error({ errBody: errorBody }, 'Encountered error from API');
     }

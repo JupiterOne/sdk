@@ -17,6 +17,7 @@ import {
   JobState,
   Relationship,
   StepResultStatus,
+  UploadError,
   StepStartStates,
 } from '@jupiterone/integration-sdk-core';
 
@@ -650,7 +651,7 @@ describe('executeStepDependencyGraph', () => {
     expect(spyB).toHaveBeenCalledBefore(spyC);
   });
 
-  test('should throw if upload fails', async () => {
+  test('marks the last step failed with partial types if the final upload fails', async () => {
     const spyA = jest.fn();
     const spyB = jest.fn();
     const spyC = jest.fn();
@@ -724,7 +725,7 @@ describe('executeStepDependencyGraph', () => {
           return Promise.resolve();
         },
         waitUntilUploadsComplete() {
-          return Promise.reject(new Error('Expected error'));
+          return Promise.reject(new UploadError('Expected error', ['test']));
         },
       };
     }
@@ -738,14 +739,21 @@ describe('executeStepDependencyGraph', () => {
      * 'b' depends on 'a',
      * 'c' depends on 'b'
      */
-    await expect(
-      executeSteps(steps, stepStartStates, graphObjectStore, (stepId) => {
+    const results = await executeSteps(
+      steps,
+      stepStartStates,
+      graphObjectStore,
+      (stepId) => {
         if (stepId == 'c') {
           return createFailingUploader(stepId, passingUploaderCollector);
         }
         return createPassingUploader(stepId, passingUploaderCollector);
-      }),
-    ).rejects.toThrow();
+      },
+    );
+    expect(results.find((r) => r.id === 'c')).toMatchObject({
+      status: StepResultStatus.FAILURE,
+      partialTypes: ['test'],
+    });
 
     const expectedCollected: FlushedGraphObjectData[] = [
       {

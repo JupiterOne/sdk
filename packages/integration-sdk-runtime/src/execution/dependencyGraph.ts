@@ -533,7 +533,7 @@ export function executeStepDependencyGraph<
         await uploader?.waitUntilUploadsComplete();
       } catch (err) {
         executionContext.logger.stepFailure(
-          workingGraph.getNodeData(lastStep),
+          inputGraph.getNodeData(lastStep),
           err,
         );
         if (err?.constructor?.name === 'UploadError') {

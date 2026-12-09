@@ -130,6 +130,21 @@ describe('APIClient', () => {
         'https://api.example.com/api/v1/test?param1=1&param2=2',
       );
     });
+
+    it('should keep percent-encoded path and query values', () => {
+      const client = new MockAPIClient({
+        baseUrl: 'https://api.example.com/api/v1',
+        logger: mockLogger,
+        integrationConfig: {},
+      });
+
+      const endpoint = '/groups/a%2Fb?cursor=ab%2Bcd%3D%3D&q=a%26b%23c%25';
+      const result = (client as any).withBaseUrl(endpoint);
+
+      expect(result).toBe(
+        'https://api.example.com/api/v1/groups/a%2Fb?cursor=ab%2Bcd%3D%3D&q=a%26b%23c%25',
+      );
+    });
   });
 
   describe('request', () => {

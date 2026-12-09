@@ -140,8 +140,10 @@ export abstract class BaseAPIClient {
 
   protected withBaseUrl(endpoint: string): string {
     const url = new URL(this.baseUrl);
-    url.pathname = joinPath(url.pathname, endpoint);
-    return decodeURIComponent(url.toString());
+    const [path, ...query] = endpoint.split('?');
+    url.pathname = joinPath(url.pathname, path);
+    if (query.length) url.search = query.join('?');
+    return url.toString();
   }
 
   /**
@@ -232,6 +234,7 @@ export abstract class BaseAPIClient {
       headers,
       authorize = true,
       agent,
+      signal,
     } = options ?? {};
     if (authorize && !this.authorizationHeaders) {
       this.authorizationHeaders = await this.getAuthorizationHeaders();
@@ -289,6 +292,7 @@ export abstract class BaseAPIClient {
       },
       body: fmtBody,
       agent: agent ?? this.internalGetDefaultAgent(),
+      signal,
     });
     return response;
   }
@@ -308,45 +312,44 @@ export abstract class BaseAPIClient {
     endpoint: string,
     options?: RequestOptions,
   ): Promise<Response> {
-    const doRequest = async (timeoutRetryAttempt = 0) => {
+    const doRequest = async (timeoutRetryAttempt = 0): Promise<Response> => {
+      // Aborted on timeout so the timed-out attempt cannot keep retrying in the background.
+      const controller = new AbortController();
       return retry(
         async () => {
-          return this.withRateLimiting(async () => {
-            let response: Response | undefined;
-            try {
-              response = await this.request(endpoint, options);
-            } catch (err) {
+          let response: Response | undefined;
+          try {
+            response = await this.request(endpoint, {
+              ...options,
+              signal: controller.signal,
+            });
+          } catch (err) {
+            if (!controller.signal.aborted) {
               this.logger.error(
                 { code: err.code, err, endpoint },
                 'Error sending request',
               );
-              throw err;
             }
+            throw err;
+          }
 
-            if (response.ok) {
-              return response;
-            }
+          if (response.ok) {
+            return response;
+          }
 
-            let error: IntegrationProviderAPIError | undefined;
-            const requestErrorParams = {
-              endpoint,
-              response,
-              logger: this.logger,
-              logErrorBody: this.logErrorBody,
-            };
-            if (isRetryableRequest(response.status)) {
-              error = await retryableRequestError(requestErrorParams);
-            } else {
-              error = await fatalRequestError(requestErrorParams);
-            }
-            if (response.body) {
-              for await (const _chunk of response.body) {
-                // force consumption of body to avoid memory leaks
-                // https://github.com/node-fetch/node-fetch/issues/83
-              }
-            }
-            throw error;
-          });
+          let error: IntegrationProviderAPIError | undefined;
+          const requestErrorParams = {
+            endpoint,
+            response,
+            logger: this.logger,
+            logErrorBody: this.logErrorBody,
+          };
+          if (isRetryableRequest(response.status)) {
+            error = await retryableRequestError(requestErrorParams);
+          } else {
+            error = await fatalRequestError(requestErrorParams);
+          }
+          throw error;
         },
         {
           maxAttempts: this.retryOptions.maxAttempts,
@@ -357,13 +360,16 @@ export abstract class BaseAPIClient {
             return this.retryCalculateDelay(context, options);
           },
           handleError: async (err, context) => {
-            if (this.retryOptions.handleError) {
+            if (controller.signal.aborted) {
+              context.abort();
+            } else if (this.retryOptions.handleError) {
               await this.retryOptions.handleError(err, context, this.logger);
             } else {
               await this.retryErrorHandler(err, context);
             }
           },
           handleTimeout: async (attemptContext, options) => {
+            controller.abort();
             if (timeoutRetryAttempt < this.retryOptions.timeoutMaxAttempts) {
               this.logger.warn(
                 {
@@ -394,7 +400,7 @@ export abstract class BaseAPIClient {
         },
       );
     };
-    return await doRequest();
+    return this.withRateLimiting(() => doRequest());
   }
 
   protected async retryErrorHandler(err: any, context: AttemptContext) {
