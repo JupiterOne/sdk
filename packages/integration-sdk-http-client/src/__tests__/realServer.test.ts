@@ -120,6 +120,7 @@ test('rate limit throttling waits before the next request, outside the attempt t
   });
 
   const first = await client['retryableRequest']('/');
+  expect(Date.now() - sentAt[0]).toBeLessThan(500);
   await first.json();
   const second = await client['retryableRequest']('/');
 

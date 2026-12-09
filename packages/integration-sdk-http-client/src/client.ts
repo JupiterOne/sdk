@@ -575,7 +575,8 @@ export abstract class BaseAPIClient {
   protected async withRateLimiting(
     fn: () => Promise<Response>,
   ): Promise<Response> {
-    await sleep(Math.max(0, this.rateLimitedUntil - Date.now()));
+    const waitMs = this.rateLimitedUntil - Date.now();
+    if (waitMs > 0) await sleep(waitMs);
     const response = await fn();
     if (!this.rateLimitThrottling) {
       return response;
@@ -604,7 +605,10 @@ export abstract class BaseAPIClient {
         },
         `Exceeded ${thresholdPercentage}% of rate limit. Sleeping until ${resetHeaderName}`,
       );
-      this.rateLimitedUntil = Date.now() + timeToSleepInMs;
+      this.rateLimitedUntil = Math.max(
+        this.rateLimitedUntil,
+        Date.now() + timeToSleepInMs,
+      );
     }
     return response;
   }

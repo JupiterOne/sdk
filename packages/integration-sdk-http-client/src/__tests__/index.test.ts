@@ -508,8 +508,8 @@ describe('APIClient', () => {
 
       expect(fn).toHaveBeenCalledTimes(2);
       expect(mockLogger.warn).toHaveBeenCalled();
-      expect((sleep as jest.Mock).mock.calls[0][0]).toBe(0);
-      expect((sleep as jest.Mock).mock.calls[1][0]).toBeGreaterThan(59_000); // waits ~61 s before the second request
+      expect(sleep).toHaveBeenCalledTimes(1);
+      expect((sleep as jest.Mock).mock.calls[0][0]).toBeGreaterThan(59_000); // waits ~61 s before the second request
     });
   });
 
