@@ -513,6 +513,38 @@ describe('APIClient', () => {
     });
   });
 
+  describe('withRateLimiting deadline', () => {
+    it('keeps the latest deadline and ignores unparseable reset values', async () => {
+      const responseWithReset = (reset: string) => {
+        const headers = new Headers();
+        headers.set('ratelimit-limit', '100');
+        headers.set('ratelimit-remaining', '1');
+        headers.set('ratelimit-reset', reset);
+        return { headers } as unknown as Response;
+      };
+      const fn = jest
+        .fn()
+        .mockResolvedValueOnce(responseWithReset('60'))
+        .mockResolvedValueOnce(responseWithReset('not-a-number'))
+        .mockResolvedValueOnce(responseWithReset('0'))
+        .mockResolvedValueOnce(responseWithReset('0'));
+      const client = new MockAPIClient({
+        baseUrl: 'https://api.example.com',
+        logger: mockLogger,
+        integrationConfig: {},
+        rateLimitThrottling: { threshold: 0.5 },
+      });
+
+      for (let i = 0; i < 4; i++) {
+        await (client as any).withRateLimiting(fn);
+      }
+
+      const sleeps = (sleep as jest.Mock).mock.calls.map(([ms]) => ms);
+      expect(sleeps).toHaveLength(3);
+      sleeps.forEach((ms) => expect(ms).toBeGreaterThan(59_000));
+    });
+  });
+
   describe('paginate', () => {
     it('should handle pagination correctly', async () => {
       const client = new MockAPIClient({

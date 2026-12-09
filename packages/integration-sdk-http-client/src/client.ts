@@ -605,10 +605,12 @@ export abstract class BaseAPIClient {
         },
         `Exceeded ${thresholdPercentage}% of rate limit. Sleeping until ${resetHeaderName}`,
       );
-      this.rateLimitedUntil = Math.max(
-        this.rateLimitedUntil,
-        Date.now() + timeToSleepInMs,
-      );
+      if (timeToSleepInMs > 0) {
+        this.rateLimitedUntil = Math.max(
+          this.rateLimitedUntil,
+          Date.now() + timeToSleepInMs,
+        );
+      }
     }
     return response;
   }
