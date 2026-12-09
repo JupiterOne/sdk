@@ -17,7 +17,6 @@ export interface RequestOptions {
   authorize?: boolean;
   bucketTokens?: number;
   agent?: Agent;
-  signal?: AbortSignal;
 }
 
 export interface RetryOptions {

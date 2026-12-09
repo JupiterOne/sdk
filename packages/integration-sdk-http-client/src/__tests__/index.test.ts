@@ -138,7 +138,8 @@ describe('APIClient', () => {
         integrationConfig: {},
       });
 
-      const endpoint = '/groups/a%2Fb?cursor=ab%2Bcd%3D%3D&q=a%26b%23c%25';
+      const endpoint =
+        '/groups/a%2Fb?cursor=ab%2Bcd%3D%3D&q=a%26b%23c%25#fragment';
       const result = (client as any).withBaseUrl(endpoint);
 
       expect(result).toBe(
@@ -484,7 +485,7 @@ describe('APIClient', () => {
 
     it('should throttle the next request when rate limit threshold is exceeded', async () => {
       const mockResponse = {} as Response;
-      const fn = jest.fn().mockResolvedValueOnce(mockResponse);
+      const fn = jest.fn().mockResolvedValue(mockResponse);
 
       const rateLimitHeaders = new Headers();
       rateLimitHeaders.set('ratelimit-limit', '100');
@@ -503,13 +504,12 @@ describe('APIClient', () => {
       });
 
       await (client as any).withRateLimiting(fn);
+      await (client as any).withRateLimiting(fn);
 
-      expect(fn).toHaveBeenCalledTimes(1); // Function called three times
+      expect(fn).toHaveBeenCalledTimes(2);
       expect(mockLogger.warn).toHaveBeenCalled();
-      expect(sleep).toHaveBeenCalled(); // Sleep function called to throttle request
-      expect(sleep).toHaveBeenCalledWith(expect.any(Number));
-      const sleepArg = (sleep as jest.Mock).mock.calls[0][0];
-      expect(sleepArg).toBeGreaterThan(60_000); // Sleep for 60 + 1 seconds
+      expect((sleep as jest.Mock).mock.calls[0][0]).toBe(0);
+      expect((sleep as jest.Mock).mock.calls[1][0]).toBeGreaterThan(59_000); // waits ~61 s before the second request
     });
   });
 

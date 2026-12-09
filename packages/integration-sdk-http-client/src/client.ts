@@ -60,6 +60,7 @@ export abstract class BaseAPIClient {
   protected baseTokenBucket?: HierarchicalTokenBucket;
   protected tokenBucketInitialConfig?: TokenBucketOptions | undefined;
   protected endpointTokenBuckets: Record<string, HierarchicalTokenBucket> = {};
+  private rateLimitedUntil = 0;
   protected refreshAuth?: RefreshAuthOptions;
 
   protected readonly integrationConfig: IntegrationInstanceConfig;
@@ -140,7 +141,7 @@ export abstract class BaseAPIClient {
 
   protected withBaseUrl(endpoint: string): string {
     const url = new URL(this.baseUrl);
-    const [path, ...query] = endpoint.split('?');
+    const [path, ...query] = endpoint.split('#')[0].split('?');
     url.pathname = joinPath(url.pathname, path);
     if (query.length) url.search = query.join('?');
     return url.toString();
@@ -220,6 +221,7 @@ export abstract class BaseAPIClient {
   protected async request(
     endpoint: string,
     options?: RequestOptions,
+    signal?: AbortSignal,
   ): Promise<Response> {
     const tokenBucket = this.getTokenBucket(endpoint, options?.bucketTokens);
     if (tokenBucket) {
@@ -234,7 +236,6 @@ export abstract class BaseAPIClient {
       headers,
       authorize = true,
       agent,
-      signal,
     } = options ?? {};
     if (authorize && !this.authorizationHeaders) {
       this.authorizationHeaders = await this.getAuthorizationHeaders();
@@ -319,10 +320,7 @@ export abstract class BaseAPIClient {
         async () => {
           let response: Response | undefined;
           try {
-            response = await this.request(endpoint, {
-              ...options,
-              signal: controller.signal,
-            });
+            response = await this.request(endpoint, options, controller.signal);
           } catch (err) {
             if (!controller.signal.aborted) {
               this.logger.error(
@@ -577,6 +575,7 @@ export abstract class BaseAPIClient {
   protected async withRateLimiting(
     fn: () => Promise<Response>,
   ): Promise<Response> {
+    await sleep(Math.max(0, this.rateLimitedUntil - Date.now()));
     const response = await fn();
     if (!this.rateLimitThrottling) {
       return response;
@@ -605,7 +604,7 @@ export abstract class BaseAPIClient {
         },
         `Exceeded ${thresholdPercentage}% of rate limit. Sleeping until ${resetHeaderName}`,
       );
-      await sleep(timeToSleepInMs);
+      this.rateLimitedUntil = Date.now() + timeToSleepInMs;
     }
     return response;
   }

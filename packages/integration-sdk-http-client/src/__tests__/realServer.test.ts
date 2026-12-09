@@ -3,6 +3,7 @@ import { AddressInfo } from 'node:net';
 import fetch from 'node-fetch';
 import { BaseAPIClient } from '../client';
 import { retryableRequestError } from '../errors';
+import { RequestOptions } from '../types';
 
 class TestClient extends BaseAPIClient {
   getAuthorizationHeaders() {
@@ -52,40 +53,56 @@ test('reads a large error body without stalling', async () => {
   expect((error.cause as any).bodyError).toHaveLength(body.length);
 });
 
-test('aborts a timed-out attempt so it cannot retry in the background', async () => {
-  let requests = 0;
-  const closedBeforeResponse: number[] = [];
-  handler = (req, res) => {
-    const n = ++requests;
-    if (n === 1) {
-      res.on('close', () => {
-        if (!res.writableEnded) closedBeforeResponse.push(n);
-      });
-      // Answers with a retryable error only after the client timed out.
-      setTimeout(() => !res.destroyed && res.writeHead(503).end(), 300);
-      return;
-    }
-    res.writeHead(200).end('{}');
-  };
-  const client = new TestClient({
-    baseUrl,
-    logger,
-    integrationConfig: {},
-    retryOptions: { timeout: 100, delay: 1, timeoutMaxAttempts: 1 },
-  });
+class SignalIgnoringClient extends TestClient {
+  protected request(endpoint: string, options?: RequestOptions) {
+    return super.request(endpoint, options);
+  }
+}
 
-  const response = await client['retryableRequest']('/');
-  await sleep(500);
+test.each([
+  { name: 'base request', Client: TestClient, closed: [1] },
+  {
+    name: 'request override that ignores the signal',
+    Client: SignalIgnoringClient,
+    closed: [],
+  },
+])(
+  'stops a timed-out attempt from retrying in the background ($name)',
+  async ({ Client, closed }) => {
+    let requests = 0;
+    const closedBeforeResponse: number[] = [];
+    handler = (req, res) => {
+      const n = ++requests;
+      if (n === 1) {
+        res.on('close', () => {
+          if (!res.writableEnded) closedBeforeResponse.push(n);
+        });
+        // Answers with a retryable error only after the client timed out.
+        setTimeout(() => !res.destroyed && res.writeHead(503).end(), 1000);
+        return;
+      }
+      res.writeHead(200).end('{}');
+    };
+    const client = new Client({
+      baseUrl,
+      logger,
+      integrationConfig: {},
+      retryOptions: { timeout: 500, delay: 1, timeoutMaxAttempts: 1 },
+    });
 
-  expect(response.status).toBe(200);
-  expect(closedBeforeResponse).toEqual([1]);
-  expect(requests).toBe(2);
-});
+    const response = await client['retryableRequest']('/');
+    await sleep(1200);
 
-test('rate limit throttling sleeps outside the attempt timeout', async () => {
-  let requests = 0;
+    expect(response.status).toBe(200);
+    expect(closedBeforeResponse).toEqual(closed);
+    expect(requests).toBe(2);
+  },
+);
+
+test('rate limit throttling waits before the next request, outside the attempt timeout', async () => {
+  const sentAt: number[] = [];
   handler = (_req, res) => {
-    requests++;
+    sentAt.push(Date.now());
     res
       .writeHead(200, {
         'ratelimit-limit': '100',
@@ -102,8 +119,11 @@ test('rate limit throttling sleeps outside the attempt timeout', async () => {
     rateLimitThrottling: { threshold: 0.5, resetMode: 'remaining_epoch_s' },
   });
 
-  const response = await client['retryableRequest']('/');
+  const first = await client['retryableRequest']('/');
+  await first.json();
+  const second = await client['retryableRequest']('/');
 
-  expect(response.status).toBe(200);
-  expect(requests).toBe(1);
+  expect(second.status).toBe(200);
+  expect(sentAt).toHaveLength(2);
+  expect(sentAt[1] - sentAt[0]).toBeGreaterThanOrEqual(900);
 });

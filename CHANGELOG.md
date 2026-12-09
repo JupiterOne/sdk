@@ -23,10 +23,13 @@ and this project adheres to
   until the attempt timeout. The error body is read once instead of through
   `response.clone()`.
 - http-client: an attempt that hits the timeout is aborted, so it can no longer
-  keep retrying in the background next to the restarted cycle. Rate-limit
-  throttling now sleeps after the retry cycle, outside the attempt timeout, so a
-  reset longer than the timeout no longer discards the response and resends it.
-  `RequestOptions` accepts a `signal`.
+  keep retrying in the background next to the restarted cycle.
+- http-client: rate-limit throttling waits before the next request instead of
+  sleeping inside the attempt after a response arrives. Before, a reset longer
+  than the attempt timeout discarded the response and resent the request.
+  `withRateLimiting` now wraps the whole retry cycle rather than each attempt.
+- http-client: `retryableRequestError` and `fatalRequestError` consume the
+  response body; read it before calling them if you need it.
 
 # 18.3.2 - 2026-12-02
 
