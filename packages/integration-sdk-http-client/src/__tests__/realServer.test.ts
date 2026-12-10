@@ -35,8 +35,8 @@ afterEach(async () => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-test('keeps 64 KB of a large error body and frees the connection', async () => {
-  const body = 'x'.repeat(2_000_000);
+test('keeps 64 KB of a 900 KB error body and frees the connection', async () => {
+  const body = 'x'.repeat(900_000);
   handler = (req, res) =>
     req.url === '/next' ? res.end('ok') : res.writeHead(500).end(body);
   const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
@@ -53,6 +53,26 @@ test('keeps 64 KB of a large error body and frees the connection', async () => {
   const next = await fetch(`${baseUrl}/next`, { agent, timeout: 2000 });
   expect(await next.text()).toBe('ok');
   agent.destroy();
+});
+
+test('stops reading an endless error body after 1 MB', async () => {
+  handler = (_req, res) => {
+    res.writeHead(500);
+    const chunk = 'x'.repeat(64 * 1024);
+    const write = () => res.write(chunk) && setImmediate(write);
+    res.on('drain', write);
+    write();
+  };
+  const response = await fetch(baseUrl);
+
+  const error = await retryableRequestError({
+    endpoint: '/',
+    response,
+    logger,
+    logErrorBody: false,
+  });
+
+  expect((error.cause as any).bodyError).toHaveLength(64 * 1024);
 });
 
 class SignalIgnoringClient extends TestClient {
