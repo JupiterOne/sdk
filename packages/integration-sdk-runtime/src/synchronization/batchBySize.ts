@@ -14,6 +14,7 @@ import { UploadDataLookup } from '.';
  *
  * @param logger
  */
+/** Batches are sized as they are taken, so only the batches being uploaded hold their objects' JSON. */
 export function* iterateGraphObjectBatchesBySizeInBytes<
   T extends UploadDataLookup,
   K extends keyof T,
@@ -103,7 +104,6 @@ export function* iterateGraphObjectBatchesBySizeInBytes<
   }
 }
 
-/** Batches are sized as they are taken, so only the batches being uploaded hold their objects' JSON. */
 export function batchGraphObjectsBySizeInBytes<
   T extends UploadDataLookup,
   K extends keyof T,

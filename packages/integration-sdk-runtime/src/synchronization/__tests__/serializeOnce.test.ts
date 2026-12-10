@@ -1,4 +1,6 @@
 import { createTestEntity } from '@jupiterone/integration-sdk-private-test-utils';
+import { vol } from 'memfs';
+import { flushDataToDisk } from '../../storage/FileSystemGraphObjectStore/flushDataToDisk';
 import { randomUUID as uuid } from 'crypto';
 import { createApiClient, getApiBaseUrl } from '../../api';
 import { createMockIntegrationLogger } from '../../../test/util/fixtures';
@@ -11,6 +13,9 @@ import {
   serializeGraphObjects,
 } from '../batchBySize';
 
+jest.mock('fs');
+afterEach(() => vol.reset());
+
 jest.mock('@lifeomic/attempt', () =>
   require('../../../test/util/attemptWithoutDelays'),
 );
@@ -22,10 +27,14 @@ function createTestApiClient() {
 test('batch sizing and the upload body share one JSON.stringify per object, dropped once the body is built', async () => {
   const entities = [createTestEntity(), createTestEntity()];
   const apiClient = createTestApiClient();
-  const postSpy = jest
-    .spyOn(apiClient, 'post')
-    .mockResolvedValue({ data: {} } as any);
   const stringify = jest.spyOn(JSON, 'stringify');
+  let stringifiesDuringPost = 0;
+  const postSpy = jest.spyOn(apiClient, 'post').mockImplementation(() => {
+    const before = stringify.mock.calls.length;
+    serializeGraphObject(entities[0]);
+    stringifiesDuringPost = stringify.mock.calls.length - before;
+    return Promise.resolve({ data: {} } as any);
+  });
 
   await uploadData(
     {
@@ -37,9 +46,11 @@ test('batch sizing and the upload body share one JSON.stringify per object, drop
     entities,
   );
 
-  expect(stringify.mock.calls.map(([value]) => value)).toEqual(entities);
-  serializeGraphObject(entities[0]);
-  expect(stringify).toHaveBeenCalledTimes(3);
+  expect(stringifiesDuringPost).toBe(1);
+  expect(stringify.mock.calls.map(([value]) => value)).toEqual([
+    ...entities,
+    entities[0],
+  ]);
   expect(postSpy.mock.calls[0][1]).toBe(JSON.stringify({ entities }));
 });
 
@@ -65,6 +76,20 @@ test('batches are sized as they are uploaded, not all up front', async () => {
   );
 
   expect(sizedBeforeFirstPost).toBeLessThan(entities.length);
+});
+
+test('the disk write does not cache JSON', async () => {
+  const entity = createTestEntity();
+  await flushDataToDisk({
+    storageDirectoryPath: 'step',
+    collectionType: 'entities',
+    data: [entity],
+  });
+  const stringify = jest.spyOn(JSON, 'stringify');
+
+  serializeGraphObject(entity);
+
+  expect(stringify).toHaveBeenCalledWith(entity);
 });
 
 function entityWithRawData() {
