@@ -27,9 +27,8 @@ and this project adheres to
 - http-client: rate-limit throttling waits before the next request instead of
   sleeping inside the attempt after a response arrives. Before, a reset longer
   than the attempt timeout discarded the response and resent the request. The
-  wait is shared by every client with the same `baseUrl` and applies to retries
-  and restarted cycles, and `withRateLimiting` now wraps the whole retry cycle
-  rather than each attempt.
+  wait also applies to retries and restarted cycles, and `withRateLimiting` now
+  wraps the whole retry cycle rather than each attempt.
 - http-client: `retryableRequestError` and `fatalRequestError` consume the
   response body; read it before calling them if you need it.
 
