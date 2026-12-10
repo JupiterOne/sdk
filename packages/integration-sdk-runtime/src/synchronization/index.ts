@@ -543,54 +543,58 @@ export async function uploadDataChunk<
 >({ logger, apiClient, jobId, type, batch }: UploadDataChunkParams<T, K>) {
   const uploadCorrelationId = uuid();
 
-  await retry(
-    async (ctx) => {
-      // TODO [INT-3707]: on first try, shrink raw data of every entity
-      // to the point where each entity is < 1MB
-      logger.debug(
-        {
-          uploadCorrelationId,
-          uploadType: type,
-          attemptNum: ctx.attemptNum,
-          batchSize: batch.length,
-        },
-        'Uploading data...',
-      );
-      await apiClient.post(
-        `/persister/synchronization/jobs/${jobId}/${type as string}`,
-        serializeGraphObjects(type as string, batch),
-        {
-          headers: {
-            // Other headers applied at client creation are still maintained.
-            [RequestHeaders.CorrelationId]: uploadCorrelationId,
-          },
-          // This loop handles retry/backoff; skip the client's retry.
-          retry: false,
-        },
-      );
-    },
-    {
-      ...SYNCHRONIZATION_RETRY_OPTIONS,
-      handleError(err, attemptContext) {
-        try {
-          handleUploadDataChunkError({
-            err,
-            attemptContext,
-            logger,
-            batch,
+  try {
+    await retry(
+      async (ctx) => {
+        // TODO [INT-3707]: on first try, shrink raw data of every entity
+        // to the point where each entity is < 1MB
+        logger.debug(
+          {
             uploadCorrelationId,
-          });
-        } catch (error) {
-          logger.warn(
-            { error },
-            'handleUploadDataChunkError function threw',
-            error,
-          );
-          throw error;
-        }
+            uploadType: type,
+            attemptNum: ctx.attemptNum,
+            batchSize: batch.length,
+          },
+          'Uploading data...',
+        );
+        await apiClient.post(
+          `/persister/synchronization/jobs/${jobId}/${type as string}`,
+          serializeGraphObjects(type as string, batch),
+          {
+            headers: {
+              // Other headers applied at client creation are still maintained.
+              [RequestHeaders.CorrelationId]: uploadCorrelationId,
+            },
+            // This loop handles retry/backoff; skip the client's retry.
+            retry: false,
+          },
+        );
       },
-    },
-  );
+      {
+        ...SYNCHRONIZATION_RETRY_OPTIONS,
+        handleError(err, attemptContext) {
+          try {
+            handleUploadDataChunkError({
+              err,
+              attemptContext,
+              logger,
+              batch,
+              uploadCorrelationId,
+            });
+          } catch (error) {
+            logger.warn(
+              { error },
+              'handleUploadDataChunkError function threw',
+              error,
+            );
+            throw error;
+          }
+        },
+      },
+    );
+  } finally {
+    batch.forEach(forgetSerializedGraphObject);
+  }
 }
 
 export async function uploadData<T extends UploadDataLookup, K extends keyof T>(

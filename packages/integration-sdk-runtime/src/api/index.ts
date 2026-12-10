@@ -161,7 +161,7 @@ export class ApiClient {
 
     let body: string | Buffer | undefined;
     if (bodyObj !== undefined) {
-      // A string body is already JSON (pre-serialized upload batches).
+      // String bodies are sent as is.
       const json =
         typeof bodyObj === 'string' ? bodyObj : JSON.stringify(bodyObj);
       // Gzip only the large ingestion-service entity/relationship uploads.

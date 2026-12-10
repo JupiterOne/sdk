@@ -117,8 +117,8 @@ export function serializeGraphObject(object: object): string {
   return json;
 }
 
-export function forgetSerializedGraphObject(object: object): void {
-  serializedGraphObjects.delete(object);
+export function forgetSerializedGraphObject(object: unknown): void {
+  serializedGraphObjects.delete(object as object);
 }
 
 /** Same output as `JSON.stringify({ [key]: objects })`, from each object's cached JSON. */
