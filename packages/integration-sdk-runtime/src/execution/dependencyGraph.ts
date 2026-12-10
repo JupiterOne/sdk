@@ -511,7 +511,7 @@ export function executeStepDependencyGraph<
       let uploader: StepGraphObjectDataUploader | undefined;
       const results = Array.from(stepResultsMap.values());
       const lastStep = (
-        results.filter((r) => r.status !== StepResultStatus.DISABLED).pop() ??
+        results.filter((r) => r.startTime !== undefined).pop() ??
         results[results.length - 1]
       ).id;
       if (createStepGraphObjectDataUploader) {

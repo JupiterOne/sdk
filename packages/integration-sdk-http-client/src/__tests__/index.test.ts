@@ -36,7 +36,6 @@ describe('APIClient', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (BaseAPIClient as any).rateLimitedUntil.clear();
   });
 
   describe('constructor', () => {
@@ -527,31 +526,6 @@ describe('APIClient', () => {
   });
 
   describe('withRateLimiting deadline', () => {
-    it('is shared by clients with the same baseUrl', async () => {
-      const headers = new Headers();
-      headers.set('ratelimit-limit', '100');
-      headers.set('ratelimit-remaining', '1');
-      headers.set('ratelimit-reset', '60');
-      const fn = jest.fn().mockResolvedValue({ headers });
-      const newClient = (baseUrl: string) =>
-        new MockAPIClient({
-          baseUrl,
-          logger: mockLogger,
-          integrationConfig: {},
-          rateLimitThrottling: { threshold: 0.5 },
-        });
-
-      await (newClient('https://api.example.com') as any).withRateLimiting(fn);
-      await (newClient('https://other.example.com') as any).withRateLimiting(
-        fn,
-      );
-      expect(sleep).not.toHaveBeenCalled();
-      await (newClient('https://api.example.com') as any).withRateLimiting(fn);
-
-      expect(sleep).toHaveBeenCalledTimes(1);
-      expect((sleep as jest.Mock).mock.calls[0][0]).toBeGreaterThan(59_000);
-    });
-
     it('keeps the latest deadline and ignores unparseable reset values', async () => {
       const responseWithReset = (reset: string) => {
         const headers = new Headers();

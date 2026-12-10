@@ -53,10 +53,11 @@ async function getErrorBody(
   try {
     const chunks: Buffer[] = [];
     let size = 0;
+    // Read to the end so the socket can be reused, keeping only the first 64 KB.
     for await (const chunk of response.body ?? []) {
+      if (size >= MAX_ERROR_BODY_BYTES) continue;
       chunks.push(Buffer.from(chunk));
       size += chunks[chunks.length - 1].length;
-      if (size >= MAX_ERROR_BODY_BYTES) break;
     }
     errorBody = Buffer.concat(chunks)
       .subarray(0, MAX_ERROR_BODY_BYTES)

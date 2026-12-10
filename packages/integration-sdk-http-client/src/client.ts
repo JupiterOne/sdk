@@ -60,8 +60,7 @@ export abstract class BaseAPIClient {
   protected baseTokenBucket?: HierarchicalTokenBucket;
   protected tokenBucketInitialConfig?: TokenBucketOptions | undefined;
   protected endpointTokenBuckets: Record<string, HierarchicalTokenBucket> = {};
-  // Keyed by baseUrl so every client for the same provider honours a reset any of them saw.
-  private static readonly rateLimitedUntil = new Map<string, number>();
+  private rateLimitedUntil = 0;
   protected refreshAuth?: RefreshAuthOptions;
 
   protected readonly integrationConfig: IntegrationInstanceConfig;
@@ -610,12 +609,9 @@ export abstract class BaseAPIClient {
         `Exceeded ${thresholdPercentage}% of rate limit. Sleeping until ${resetHeaderName}`,
       );
       if (timeToSleepInMs > 0) {
-        BaseAPIClient.rateLimitedUntil.set(
-          this.baseUrl,
-          Math.max(
-            BaseAPIClient.rateLimitedUntil.get(this.baseUrl) ?? 0,
-            Date.now() + timeToSleepInMs,
-          ),
+        this.rateLimitedUntil = Math.max(
+          this.rateLimitedUntil,
+          Date.now() + timeToSleepInMs,
         );
       }
     }
@@ -623,8 +619,7 @@ export abstract class BaseAPIClient {
   }
 
   private async waitForRateLimitReset(): Promise<void> {
-    const waitMs =
-      (BaseAPIClient.rateLimitedUntil.get(this.baseUrl) ?? 0) - Date.now();
+    const waitMs = this.rateLimitedUntil - Date.now();
     if (waitMs > 0) await sleep(waitMs);
   }
 
