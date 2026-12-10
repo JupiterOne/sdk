@@ -43,6 +43,7 @@ export class ResponseBodyError extends Error {
 }
 
 const MAX_ERROR_BODY_BYTES = 64 * 1024;
+const MAX_ERROR_BODY_DRAIN_BYTES = 1024 * 1024;
 
 async function getErrorBody(
   response: Response,
@@ -53,8 +54,11 @@ async function getErrorBody(
   try {
     const chunks: Buffer[] = [];
     let size = 0;
-    // Read to the end so the socket can be reused, keeping only the first 64 KB.
+    // Drain up to 1 MB so a keep-alive socket can be reused, keeping only the first 64 KB.
+    let drained = 0;
     for await (const chunk of response.body ?? []) {
+      drained += chunk.length;
+      if (drained > MAX_ERROR_BODY_DRAIN_BYTES) break;
       if (size >= MAX_ERROR_BODY_BYTES) continue;
       chunks.push(Buffer.from(chunk));
       size += chunks[chunks.length - 1].length;
