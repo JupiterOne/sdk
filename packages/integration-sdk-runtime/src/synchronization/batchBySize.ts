@@ -7,14 +7,14 @@ import {
 import { UploadDataLookup } from '.';
 
 /**
- * Converts an array of graphObjects into an array of groups of this objects.
+ * Yields groups of graphObjects, sized as they are taken, so only the batches
+ * being uploaded hold their objects' JSON.
  * @param graphObjects  Entities or relationships to group.
  *
  * @param uploadBatchSizeInBytes The maximum size of the group of objects.
  *
  * @param logger
  */
-/** Batches are sized as they are taken, so only the batches being uploaded hold their objects' JSON. */
 export function* iterateGraphObjectBatchesBySizeInBytes<
   T extends UploadDataLookup,
   K extends keyof T,
