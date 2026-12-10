@@ -5,7 +5,9 @@ import { randomUUID as uuid } from 'crypto';
 import { createApiClient, getApiBaseUrl } from '../../api';
 import { createMockIntegrationLogger } from '../../../test/util/fixtures';
 import { postCalls } from '../../../test/util/request';
-import { uploadDataChunk } from '..';
+import { uploadData, uploadDataChunk } from '..';
+import path from 'path';
+import { getRootStorageDirectory } from '../../fileSystem';
 import {
   batchGraphObjectsBySizeInBytes,
   getSizeOfObject,
@@ -24,32 +26,45 @@ function createTestApiClient() {
   return createApiClient({ apiBaseUrl: getApiBaseUrl(), account: uuid() });
 }
 
-test('the disk write and upload share one JSON.stringify per object, dropped after the upload', async () => {
-  const entities = [createTestEntity(), createTestEntity()];
+test('batch sizing and the upload body reuse the JSON written to disk, then drop it', async () => {
+  const entities = [
+    createTestEntity({ _type: 'test' }),
+    createTestEntity({ _type: 'test' }),
+  ];
   const apiClient = createTestApiClient();
-  jest.spyOn(apiClient, 'post').mockResolvedValue({ data: {} } as any);
+  const postSpy = jest
+    .spyOn(apiClient, 'post')
+    .mockResolvedValue({ data: {} } as any);
   const stringify = jest.spyOn(JSON, 'stringify');
   const objectStringifies = () =>
     stringify.mock.calls.filter(([value]) => entities.includes(value)).length;
 
-  await flushDataToDisk({
+  const [{ graphDataPath }] = await flushDataToDisk({
     storageDirectoryPath: 'step',
     collectionType: 'entities',
     data: entities,
   });
   expect(objectStringifies()).toBe(2);
-  await uploadDataChunk({
-    logger: createMockIntegrationLogger(),
-    apiClient,
-    jobId: 'job',
-    type: 'entities',
-    batch: entities,
-  });
+
+  await uploadData(
+    {
+      logger: createMockIntegrationLogger(),
+      apiClient,
+      job: { id: 'job' } as any,
+    },
+    'entities',
+    entities,
+  );
   expect(objectStringifies()).toBe(2);
+  expect(postSpy.mock.calls[0][1]).toBe(
+    vol.readFileSync(
+      path.resolve(getRootStorageDirectory(), graphDataPath),
+      'utf8',
+    ),
+  );
 
   serializeGraphObject(entities[0]);
   expect(objectStringifies()).toBe(3);
-  stringify.mockRestore();
 });
 
 function entityWithRawData() {
