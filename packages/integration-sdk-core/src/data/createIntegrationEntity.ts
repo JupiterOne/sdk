@@ -147,6 +147,9 @@ export function createIntegrationEntity(
   return generatedEntity;
 }
 
+const ACTIVE_STATUS = /(?<!in)active|enabled|online/i;
+const INACTIVE_STATUS = /inactive|disabled|offline/i;
+
 function generateEntity({
   source,
   assign,
@@ -179,18 +182,11 @@ function generateEntity({
   }
 
   if (entity.active === undefined && source && source.status) {
-    const isActive = new RegExp('(?<!in)active|enabled|online', 'i').test(
-      source.status,
-    );
-    const isInactive = new RegExp('inactive|disabled|offline', 'i').test(
-      source.status,
-    );
-
-    entity.active = isActive
-      ? true // if
-      : isInactive
-        ? false // else if
-        : undefined; // else
+    entity.active = ACTIVE_STATUS.test(source.status)
+      ? true
+      : INACTIVE_STATUS.test(source.status)
+        ? false
+        : undefined;
   }
 
   // Remove transferred `source.tags` property from the entity. `tags` is in the
@@ -229,9 +225,14 @@ function whitelistedProviderData(
   _class: string[],
 ): Omit<ProviderSourceData, 'tags'> {
   const whitelistedProviderData: ProviderSourceData = {};
-  const schemaProperties = schemaWhitelistedPropertyNames(_class);
+  const names = schemaWhitelistedPropertyNames(_class);
+  let schemaProperties = schemaWhitelistSets.get(names);
+  if (!schemaProperties) {
+    schemaProperties = new Set(names);
+    schemaWhitelistSets.set(names, schemaProperties);
+  }
   for (const [key, value] of Object.entries(source)) {
-    if (value != null && schemaProperties.includes(key)) {
+    if (value != null && schemaProperties.has(key)) {
       const valueType = Array.isArray(value) ? typeof value[0] : typeof value;
       if (SUPPORTED_TYPES.includes(valueType)) {
         whitelistedProviderData[key] = value;
@@ -246,6 +247,7 @@ function whitelistedProviderData(
  * values seen so far in the program.
  */
 export const schemaWhitelists = new Map<string, string[]>();
+const schemaWhitelistSets = new WeakMap<string[], Set<string>>();
 
 /**
  * Answers all the property names defined by the schemas referenced in the set

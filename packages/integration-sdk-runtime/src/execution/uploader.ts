@@ -75,7 +75,12 @@ export function createQueuedStepGraphObjectDataUploader({
         .add(() => upload(graphObjectData))
         .catch((err) => {
           logger.warn(
-            { err, stepId, graphObjectData },
+            {
+              err,
+              stepId,
+              entityCount: graphObjectData?.entities.length,
+              relationshipCount: graphObjectData?.relationships.length,
+            },
             'Error uploading graph object data batch',
           );
           // Do not pause the queue entirely. We will try to prevent additional
