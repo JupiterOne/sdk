@@ -30,8 +30,8 @@ import { createEventPublishingQueue } from './events';
 import { iterateParsedGraphFiles } from '..';
 import { shrinkBatchRawData } from './shrinkBatchRawData';
 import {
-  batchGraphObjectsBySizeInBytes,
   forgetSerializedGraphObject,
+  iterateGraphObjectBatchesBySizeInBytes,
   serializeGraphObjects,
 } from './batchBySize';
 
@@ -525,7 +525,6 @@ function handleUploadDataChunkError({
 
   if (isRequestUploadTooLargeError(err)) {
     shrinkBatchRawData(batch, logger, DEFAULT_UPLOAD_BATCH_SIZE_IN_BYTES);
-    batch.forEach(forgetSerializedGraphObject);
   } else if (systemErrorResponseData?.code === 'JOB_NOT_AWAITING_UPLOADS') {
     throw new IntegrationError({
       code: 'INTEGRATION_UPLOAD_AFTER_JOB_ENDED',
@@ -543,58 +542,56 @@ export async function uploadDataChunk<
 >({ logger, apiClient, jobId, type, batch }: UploadDataChunkParams<T, K>) {
   const uploadCorrelationId = uuid();
 
-  try {
-    await retry(
-      async (ctx) => {
-        // TODO [INT-3707]: on first try, shrink raw data of every entity
-        // to the point where each entity is < 1MB
-        logger.debug(
-          {
-            uploadCorrelationId,
-            uploadType: type,
-            attemptNum: ctx.attemptNum,
-            batchSize: batch.length,
-          },
-          'Uploading data...',
-        );
-        await apiClient.post(
-          `/persister/synchronization/jobs/${jobId}/${type as string}`,
-          serializeGraphObjects(type as string, batch),
-          {
-            headers: {
-              // Other headers applied at client creation are still maintained.
-              [RequestHeaders.CorrelationId]: uploadCorrelationId,
-            },
-            // This loop handles retry/backoff; skip the client's retry.
-            retry: false,
-          },
-        );
-      },
-      {
-        ...SYNCHRONIZATION_RETRY_OPTIONS,
-        handleError(err, attemptContext) {
-          try {
-            handleUploadDataChunkError({
-              err,
-              attemptContext,
-              logger,
-              batch,
-              uploadCorrelationId,
-            });
-          } catch (error) {
-            logger.warn(
-              { error },
-              'handleUploadDataChunkError function threw',
-              error,
-            );
-            throw error;
-          }
+  await retry(
+    async (ctx) => {
+      // TODO [INT-3707]: on first try, shrink raw data of every entity
+      // to the point where each entity is < 1MB
+      logger.debug(
+        {
+          uploadCorrelationId,
+          uploadType: type,
+          attemptNum: ctx.attemptNum,
+          batchSize: batch.length,
         },
+        'Uploading data...',
+      );
+      const body = serializeGraphObjects(type as string, batch);
+      batch.forEach(forgetSerializedGraphObject);
+      await apiClient.post(
+        `/persister/synchronization/jobs/${jobId}/${type as string}`,
+        body,
+        {
+          headers: {
+            // Other headers applied at client creation are still maintained.
+            [RequestHeaders.CorrelationId]: uploadCorrelationId,
+          },
+          // This loop handles retry/backoff; skip the client's retry.
+          retry: false,
+        },
+      );
+    },
+    {
+      ...SYNCHRONIZATION_RETRY_OPTIONS,
+      handleError(err, attemptContext) {
+        try {
+          handleUploadDataChunkError({
+            err,
+            attemptContext,
+            logger,
+            batch,
+            uploadCorrelationId,
+          });
+        } catch (error) {
+          logger.warn(
+            { error },
+            'handleUploadDataChunkError function threw',
+            error,
+          );
+          throw error;
+        }
       },
-    );
-  } finally {
-    batch.forEach(forgetSerializedGraphObject);
-  }
+    },
+  );
 }
 
 export async function uploadData<T extends UploadDataLookup, K extends keyof T>(
@@ -603,14 +600,12 @@ export async function uploadData<T extends UploadDataLookup, K extends keyof T>(
   data: T[K][],
   uploadBatchSizeInBytes?: number,
 ) {
-  const batches: T[K][][] = batchGraphObjectsBySizeInBytes(
-    data,
-    uploadBatchSizeInBytes || DEFAULT_UPLOAD_BATCH_SIZE_IN_BYTES,
-    logger,
-  );
-
   await pMap(
-    batches,
+    iterateGraphObjectBatchesBySizeInBytes<T, K>(
+      data,
+      uploadBatchSizeInBytes || DEFAULT_UPLOAD_BATCH_SIZE_IN_BYTES,
+      logger,
+    ),
     async (batch: T[K][]) => {
       if (batch.length) {
         await uploadDataChunk({

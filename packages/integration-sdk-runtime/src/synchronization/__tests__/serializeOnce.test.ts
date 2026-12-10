@@ -1,22 +1,15 @@
 import { createTestEntity } from '@jupiterone/integration-sdk-private-test-utils';
-import { vol } from 'memfs';
-import { flushDataToDisk } from '../../storage/FileSystemGraphObjectStore/flushDataToDisk';
 import { randomUUID as uuid } from 'crypto';
 import { createApiClient, getApiBaseUrl } from '../../api';
 import { createMockIntegrationLogger } from '../../../test/util/fixtures';
 import { postCalls } from '../../../test/util/request';
 import { uploadData, uploadDataChunk } from '..';
-import path from 'path';
-import { getRootStorageDirectory } from '../../fileSystem';
 import {
   batchGraphObjectsBySizeInBytes,
   getSizeOfObject,
   serializeGraphObject,
   serializeGraphObjects,
 } from '../batchBySize';
-
-jest.mock('fs');
-afterEach(() => vol.reset());
 
 jest.mock('@lifeomic/attempt', () =>
   require('../../../test/util/attemptWithoutDelays'),
@@ -26,25 +19,13 @@ function createTestApiClient() {
   return createApiClient({ apiBaseUrl: getApiBaseUrl(), account: uuid() });
 }
 
-test('batch sizing and the upload body reuse the JSON written to disk, then drop it', async () => {
-  const entities = [
-    createTestEntity({ _type: 'test' }),
-    createTestEntity({ _type: 'test' }),
-  ];
+test('batch sizing and the upload body share one JSON.stringify per object, dropped once the body is built', async () => {
+  const entities = [createTestEntity(), createTestEntity()];
   const apiClient = createTestApiClient();
   const postSpy = jest
     .spyOn(apiClient, 'post')
     .mockResolvedValue({ data: {} } as any);
   const stringify = jest.spyOn(JSON, 'stringify');
-  const objectStringifies = () =>
-    stringify.mock.calls.filter(([value]) => entities.includes(value)).length;
-
-  const [{ graphDataPath }] = await flushDataToDisk({
-    storageDirectoryPath: 'step',
-    collectionType: 'entities',
-    data: entities,
-  });
-  expect(objectStringifies()).toBe(2);
 
   await uploadData(
     {
@@ -55,16 +36,35 @@ test('batch sizing and the upload body reuse the JSON written to disk, then drop
     'entities',
     entities,
   );
-  expect(objectStringifies()).toBe(2);
-  expect(postSpy.mock.calls[0][1]).toBe(
-    vol.readFileSync(
-      path.resolve(getRootStorageDirectory(), graphDataPath),
-      'utf8',
-    ),
+
+  expect(stringify.mock.calls.map(([value]) => value)).toEqual(entities);
+  serializeGraphObject(entities[0]);
+  expect(stringify).toHaveBeenCalledTimes(3);
+  expect(postSpy.mock.calls[0][1]).toBe(JSON.stringify({ entities }));
+});
+
+test('batches are sized as they are uploaded, not all up front', async () => {
+  const entities = Array.from({ length: 20 }, () => createTestEntity());
+  const apiClient = createTestApiClient();
+  const stringify = jest.spyOn(JSON, 'stringify');
+  let sizedBeforeFirstPost = 0;
+  jest.spyOn(apiClient, 'post').mockImplementation(() => {
+    sizedBeforeFirstPost ||= stringify.mock.calls.length;
+    return Promise.resolve({ data: {} } as any);
+  });
+
+  await uploadData(
+    {
+      logger: createMockIntegrationLogger(),
+      apiClient,
+      job: { id: 'job' } as any,
+    },
+    'entities',
+    entities,
+    getSizeOfObject(entities[0]) + 1,
   );
 
-  serializeGraphObject(entities[0]);
-  expect(objectStringifies()).toBe(3);
+  expect(sizedBeforeFirstPost).toBeLessThan(entities.length);
 });
 
 function entityWithRawData() {

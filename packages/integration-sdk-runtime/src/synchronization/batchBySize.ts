@@ -14,16 +14,14 @@ import { UploadDataLookup } from '.';
  *
  * @param logger
  */
-export function batchGraphObjectsBySizeInBytes<
+export function* iterateGraphObjectBatchesBySizeInBytes<
   T extends UploadDataLookup,
   K extends keyof T,
 >(
   graphObjects: T[K][],
   uploadBatchSizeInBytes: number,
   logger: IntegrationLogger,
-): T[K][][] {
-  const batches: T[K][][] = [];
-
+): Generator<T[K][]> {
   let currentBatch: T[K][] = [];
   let currentBatchSize: number = 0;
   for (const graphObject of graphObjects) {
@@ -72,6 +70,7 @@ export function batchGraphObjectsBySizeInBytes<
           description:
             'Graph object is larger than batch size in bytes; cannot upload graph object. Will skip graph object.',
         });
+        forgetSerializedGraphObject(typedGraphObject);
         continue;
       } else {
         logger.info(
@@ -91,7 +90,7 @@ export function batchGraphObjectsBySizeInBytes<
     }
 
     if (graphObjectSizeInBytes + currentBatchSize >= uploadBatchSizeInBytes) {
-      batches.push(currentBatch);
+      yield currentBatch;
       currentBatch = [];
       currentBatchSize = 0;
     }
@@ -100,12 +99,29 @@ export function batchGraphObjectsBySizeInBytes<
   }
 
   if (currentBatch.length > 0) {
-    batches.push(currentBatch);
+    yield currentBatch;
   }
-  return batches;
 }
 
-// Keyed by object so the disk write, batch sizing and upload body share one JSON.stringify.
+/** Batches are sized as they are taken, so only the batches being uploaded hold their objects' JSON. */
+export function batchGraphObjectsBySizeInBytes<
+  T extends UploadDataLookup,
+  K extends keyof T,
+>(
+  graphObjects: T[K][],
+  uploadBatchSizeInBytes: number,
+  logger: IntegrationLogger,
+): T[K][][] {
+  return [
+    ...iterateGraphObjectBatchesBySizeInBytes<T, K>(
+      graphObjects,
+      uploadBatchSizeInBytes,
+      logger,
+    ),
+  ];
+}
+
+// Keyed by object so batch sizing and the upload body share one JSON.stringify.
 const serializedGraphObjects = new WeakMap<object, string>();
 
 export function serializeGraphObject(object: object): string {
@@ -127,7 +143,7 @@ export function serializeGraphObjects(
   objects: readonly unknown[],
 ): string {
   const items = objects.map((o) => serializeGraphObject(o as object));
-  return `{${JSON.stringify(key)}:[${items.join(',')}]}`;
+  return `{"${key}":[${items.join(',')}]}`;
 }
 
 export function getSizeOfObject(object: any): number {

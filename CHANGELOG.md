@@ -11,10 +11,10 @@ and this project adheres to
 
 ## Changed
 
-- runtime: the disk file, upload batch sizing and upload body reuse one JSON
-  string per graph object, so each object is stringified twice (when added and
-  when flushed) instead of three to four times. An indexed object the
-  integration changes after it was flushed is uploaded as it was at flush time.
+- runtime: upload batch sizing and the upload body share one `JSON.stringify`
+  per graph object, and batches are sized as they are uploaded instead of all at
+  once. Before, each object was stringified separately for sizing and for the
+  body.
 - runtime: `ApiClient.post` sends a string body as is instead of JSON-encoding
   it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
 
