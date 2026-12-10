@@ -31,7 +31,10 @@ export function batchGraphObjectsBySizeInBytes<
 
     let graphObjectSizeInBytes = 0;
     try {
-      graphObjectSizeInBytes = getSizeOfObject(graphObject);
+      graphObjectSizeInBytes = Buffer.byteLength(
+        serializeGraphObject(typedGraphObject),
+        'utf8',
+      );
     } catch (err) {
       logger.warn(
         { err, _key: typedGraphObject._key },
@@ -83,6 +86,7 @@ export function batchGraphObjectsBySizeInBytes<
         );
         graphObjectSizeInBytes -= rawDataSizeInBytes;
         typedGraphObject._rawData = undefined;
+        forgetSerializedGraphObject(typedGraphObject);
       }
     }
 
@@ -99,6 +103,31 @@ export function batchGraphObjectsBySizeInBytes<
     batches.push(currentBatch);
   }
   return batches;
+}
+
+// Keyed by object so the disk write, batch sizing and upload body share one JSON.stringify.
+const serializedGraphObjects = new WeakMap<object, string>();
+
+export function serializeGraphObject(object: object): string {
+  let json = serializedGraphObjects.get(object);
+  if (json === undefined) {
+    json = JSON.stringify(object);
+    serializedGraphObjects.set(object, json);
+  }
+  return json;
+}
+
+export function forgetSerializedGraphObject(object: object): void {
+  serializedGraphObjects.delete(object);
+}
+
+/** Same output as `JSON.stringify({ [key]: objects })`, from each object's cached JSON. */
+export function serializeGraphObjects(
+  key: string,
+  objects: readonly unknown[],
+): string {
+  const items = objects.map((o) => serializeGraphObject(o as object));
+  return `{${JSON.stringify(key)}:[${items.join(',')}]}`;
 }
 
 export function getSizeOfObject(object: any): number {

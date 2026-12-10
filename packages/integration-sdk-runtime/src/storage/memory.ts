@@ -8,8 +8,12 @@ import {
   IntegrationMissingKeyError,
   Relationship,
 } from '@jupiterone/integration-sdk-core';
-import { getSizeOfObject } from '../synchronization/batchBySize';
 import pMap from 'p-map';
+
+// JSON length in UTF-16 units: bytes for ASCII, an undercount otherwise, which is fine for a flush threshold.
+function approximateSize(objects: object[]): number {
+  return JSON.stringify(objects).length;
+}
 
 export interface GraphObjectMetadata {
   stepId: string;
@@ -91,9 +95,8 @@ export class InMemoryGraphObjectStore implements GraphObjectStore {
         );
       }
     }
-    this.entitySizeInBytes[stepId] = this.entitySizeInBytes[stepId]
-      ? this.entitySizeInBytes[stepId] + getSizeOfObject(newEntities)
-      : getSizeOfObject(newEntities);
+    this.entitySizeInBytes[stepId] =
+      (this.entitySizeInBytes[stepId] ?? 0) + approximateSize(newEntities);
     return Promise.resolve();
   }
 
@@ -120,9 +123,9 @@ export class InMemoryGraphObjectStore implements GraphObjectStore {
         );
       }
     }
-    this.relationshipSizeInBytes[stepId] = this.relationshipSizeInBytes[stepId]
-      ? this.relationshipSizeInBytes[stepId] + getSizeOfObject(newRelationships)
-      : getSizeOfObject(newRelationships);
+    this.relationshipSizeInBytes[stepId] =
+      (this.relationshipSizeInBytes[stepId] ?? 0) +
+      approximateSize(newRelationships);
     return Promise.resolve();
   }
 

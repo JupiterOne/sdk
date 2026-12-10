@@ -29,7 +29,11 @@ import { randomUUID as uuid } from 'crypto';
 import { createEventPublishingQueue } from './events';
 import { iterateParsedGraphFiles } from '..';
 import { shrinkBatchRawData } from './shrinkBatchRawData';
-import { batchGraphObjectsBySizeInBytes } from './batchBySize';
+import {
+  batchGraphObjectsBySizeInBytes,
+  forgetSerializedGraphObject,
+  serializeGraphObjects,
+} from './batchBySize';
 
 export { synchronizationApiError };
 export { createEventPublishingQueue } from './events';
@@ -521,6 +525,7 @@ function handleUploadDataChunkError({
 
   if (isRequestUploadTooLargeError(err)) {
     shrinkBatchRawData(batch, logger, DEFAULT_UPLOAD_BATCH_SIZE_IN_BYTES);
+    batch.forEach(forgetSerializedGraphObject);
   } else if (systemErrorResponseData?.code === 'JOB_NOT_AWAITING_UPLOADS') {
     throw new IntegrationError({
       code: 'INTEGRATION_UPLOAD_AFTER_JOB_ENDED',
@@ -553,9 +558,7 @@ export async function uploadDataChunk<
       );
       await apiClient.post(
         `/persister/synchronization/jobs/${jobId}/${type as string}`,
-        {
-          [type]: batch,
-        },
+        serializeGraphObjects(type as string, batch),
         {
           headers: {
             // Other headers applied at client creation are still maintained.

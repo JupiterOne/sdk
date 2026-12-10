@@ -4,7 +4,8 @@ import groupBy from 'lodash/groupBy';
 
 import { Entity, Relationship } from '@jupiterone/integration-sdk-core';
 
-import { writeJsonToPath, symlink } from '../../fileSystem';
+import { writeJsonToPath, writeFileToPath, symlink } from '../../fileSystem';
+import { serializeGraphObjects } from '../../synchronization/batchBySize';
 
 import {
   CollectionType,
@@ -73,13 +74,16 @@ export async function flushDataToDisk<TGraphObject = Entity | Relationship>({
       const indexPath = buildIndexFilePath({ type, collectionType, filename });
 
       try {
-        await writeJsonToPath({
-          path: graphDataPath,
-          data: {
-            [collectionType]: collection,
-          },
-          pretty,
-        });
+        await (pretty
+          ? writeJsonToPath({
+              path: graphDataPath,
+              data: { [collectionType]: collection },
+              pretty,
+            })
+          : writeFileToPath({
+              path: graphDataPath,
+              content: serializeGraphObjects(collectionType, collection),
+            }));
 
         await symlink({
           sourcePath: graphDataPath,

@@ -161,6 +161,9 @@ export class ApiClient {
 
     let body: string | Buffer | undefined;
     if (bodyObj !== undefined) {
+      // A string body is already JSON (pre-serialized upload batches).
+      const json =
+        typeof bodyObj === 'string' ? bodyObj : JSON.stringify(bodyObj);
       // Gzip only the large ingestion-service entity/relationship uploads.
       if (
         this.compressUploads &&
@@ -168,9 +171,9 @@ export class ApiClient {
         INGESTION_UPLOAD_PATH.test(url)
       ) {
         headers['Content-Encoding'] = 'gzip';
-        body = await gzipData(bodyObj as object);
+        body = await gzipData(json);
       } else {
-        body = JSON.stringify(bodyObj);
+        body = json;
       }
     }
 

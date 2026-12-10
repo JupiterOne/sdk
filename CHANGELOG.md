@@ -9,6 +9,13 @@ and this project adheres to
 
 # Unreleased
 
+## Changed
+
+- runtime: each graph object is converted to JSON once per flush; the disk file,
+  the upload batch sizing and the upload body reuse that string. Before, each
+  object was stringified three to four times. An object changed by the
+  integration after it was flushed is uploaded as it was at flush time.
+
 ## Fixed
 
 - runtime: when the upload at the end of a run fails, the last step is marked
