@@ -11,9 +11,6 @@ and this project adheres to
 
 ## Changed
 
-- runtime: `findEntity` keeps the 4 most recently read entity files, so looking
-  up keys stored in the same file reads and parses it once. 30,000 lookups in
-  key order took 21.9 s before and 0.24 s after; random order is unchanged.
 - runtime: a failed upload logs the entity and relationship counts instead of
   the whole batch.
 - core: `createIntegrationEntity` checks source properties against a `Set` and

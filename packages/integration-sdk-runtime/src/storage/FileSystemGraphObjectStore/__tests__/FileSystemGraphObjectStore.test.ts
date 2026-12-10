@@ -29,7 +29,6 @@ import { RelationshipClass } from '@jupiterone/data-model';
 import { FlushedGraphObjectData } from '../../types';
 import sortBy from 'lodash/sortBy';
 import { getSizeOfObject } from '../../../synchronization/batchBySize';
-import * as indices from '../indices';
 
 jest.mock('fs');
 
@@ -454,30 +453,6 @@ describe('findEntity', () => {
       graphDataPath: expect.any(String),
       index: expect.any(Number),
     });
-  });
-
-  test('reads a flushed file once for lookups of the keys in it, up to 4 recent files', async () => {
-    const { storageDirectoryPath, store } = setupFileSystemObjectStore();
-    const types = times(5, () => uuid());
-    const entitiesByType = types.map((_type) =>
-      times(10, () => createTestEntity({ _type })),
-    );
-    await store.addEntities(storageDirectoryPath, entitiesByType.flat());
-    await store.flushEntitiesToDisk(undefined, true);
-    const readSpy = jest.spyOn(indices, 'readGraphObjectFile');
-
-    await expect(
-      Promise.all(entitiesByType[0].map((e) => store.findEntity(e._key))),
-    ).resolves.toEqual(entitiesByType[0]);
-    expect(readSpy).toHaveBeenCalledTimes(1);
-
-    for (const entities of entitiesByType.slice(1)) {
-      await store.findEntity(entities[0]._key);
-    }
-    await store.findEntity(entitiesByType[4][1]._key);
-    expect(readSpy).toHaveBeenCalledTimes(5);
-    await store.findEntity(entitiesByType[0][1]._key);
-    expect(readSpy).toHaveBeenCalledTimes(6);
   });
 
   test('entity should not be found when non-indexable entity has been flushed from InMemoryGraphObjectStore', async () => {

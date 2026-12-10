@@ -126,7 +126,6 @@ type GraphObjectLocationOnDisk = {
 };
 
 const ENTITY_LOCATION_ON_DISK_DEFAULT_MAP_KEY_SPACE = 2000000;
-const RECENT_ENTITY_FILES_CACHE_SIZE = 4;
 
 export class FileSystemGraphObjectStore implements GraphObjectStore {
   private readonly semaphore: Sema;
@@ -210,27 +209,10 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
     const filePath = getRootStorageAbsolutePath(
       entityLocationOnDisk.graphDataPath,
     );
-    const { entities } = await this.readEntityFile(filePath);
+    const { entities } = await readGraphObjectFile<FlushedEntityData>({
+      filePath,
+    });
     return entities[entityLocationOnDisk.index];
-  }
-
-  // LRU of in-flight or parsed files, so lookups of keys in the same file read and parse it once.
-  private readonly recentEntityFiles = new Map<
-    string,
-    Promise<FlushedEntityData>
-  >();
-
-  private readEntityFile(filePath: string): Promise<FlushedEntityData> {
-    const file =
-      this.recentEntityFiles.get(filePath) ??
-      readGraphObjectFile<FlushedEntityData>({ filePath });
-    this.recentEntityFiles.delete(filePath);
-    this.recentEntityFiles.set(filePath, file);
-    if (this.recentEntityFiles.size > RECENT_ENTITY_FILES_CACHE_SIZE) {
-      this.recentEntityFiles.delete(this.recentEntityFiles.keys().next().value);
-    }
-    file.catch(() => this.recentEntityFiles.delete(filePath));
-    return file;
   }
 
   async iterateEntities<T extends Entity = Entity>(
