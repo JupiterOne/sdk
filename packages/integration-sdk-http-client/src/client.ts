@@ -60,7 +60,8 @@ export abstract class BaseAPIClient {
   protected baseTokenBucket?: HierarchicalTokenBucket;
   protected tokenBucketInitialConfig?: TokenBucketOptions | undefined;
   protected endpointTokenBuckets: Record<string, HierarchicalTokenBucket> = {};
-  private rateLimitedUntil = 0;
+  // Keyed by baseUrl so every client for the same provider honours a reset any of them saw.
+  private static readonly rateLimitedUntil = new Map<string, number>();
   protected refreshAuth?: RefreshAuthOptions;
 
   protected readonly integrationConfig: IntegrationInstanceConfig;
@@ -142,7 +143,7 @@ export abstract class BaseAPIClient {
   protected withBaseUrl(endpoint: string): string {
     const url = new URL(this.baseUrl);
     const [path, ...query] = endpoint.split('#')[0].split('?');
-    url.pathname = joinPath(url.pathname, path);
+    url.pathname = joinPath(url.pathname, path || (query.length ? '/' : ''));
     if (query.length) url.search = query.join('?');
     return url.toString();
   }
@@ -365,6 +366,9 @@ export abstract class BaseAPIClient {
             } else {
               await this.retryErrorHandler(err, context);
             }
+            if (!context.aborted && context.attemptsRemaining !== 0) {
+              await this.waitForRateLimitReset();
+            }
           },
           handleTimeout: async (attemptContext, options) => {
             controller.abort();
@@ -378,6 +382,7 @@ export abstract class BaseAPIClient {
                 'Hit a timeout, restarting request retry cycle.',
               );
 
+              await this.waitForRateLimitReset();
               return await doRequest(++timeoutRetryAttempt);
             } else {
               this.logger.warn(
@@ -575,8 +580,7 @@ export abstract class BaseAPIClient {
   protected async withRateLimiting(
     fn: () => Promise<Response>,
   ): Promise<Response> {
-    const waitMs = this.rateLimitedUntil - Date.now();
-    if (waitMs > 0) await sleep(waitMs);
+    await this.waitForRateLimitReset();
     const response = await fn();
     if (!this.rateLimitThrottling) {
       return response;
@@ -606,13 +610,22 @@ export abstract class BaseAPIClient {
         `Exceeded ${thresholdPercentage}% of rate limit. Sleeping until ${resetHeaderName}`,
       );
       if (timeToSleepInMs > 0) {
-        this.rateLimitedUntil = Math.max(
-          this.rateLimitedUntil,
-          Date.now() + timeToSleepInMs,
+        BaseAPIClient.rateLimitedUntil.set(
+          this.baseUrl,
+          Math.max(
+            BaseAPIClient.rateLimitedUntil.get(this.baseUrl) ?? 0,
+            Date.now() + timeToSleepInMs,
+          ),
         );
       }
     }
     return response;
+  }
+
+  private async waitForRateLimitReset(): Promise<void> {
+    const waitMs =
+      (BaseAPIClient.rateLimitedUntil.get(this.baseUrl) ?? 0) - Date.now();
+    if (waitMs > 0) await sleep(waitMs);
   }
 
   private parseRateLimitHeaders(headers: Headers): {

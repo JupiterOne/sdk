@@ -753,6 +753,8 @@ describe('executeStepDependencyGraph', () => {
     expect(results.find((r) => r.id === 'c')).toMatchObject({
       status: StepResultStatus.FAILURE,
       partialTypes: ['test'],
+      startTime: expect.any(Number),
+      duration: expect.any(Number),
     });
 
     const expectedCollected: FlushedGraphObjectData[] = [
@@ -769,6 +771,42 @@ describe('executeStepDependencyGraph', () => {
 
     expect(spyA).toHaveBeenCalledBefore(spyB);
     expect(spyB).toHaveBeenCalledBefore(spyC);
+  });
+
+  test('blames the last enabled step, not a disabled one, if the final upload fails', async () => {
+    const steps: IntegrationStep[] = ['a', 'b', 'c'].map((id, i, ids) => ({
+      id,
+      name: id,
+      entities: [],
+      relationships: [],
+      dependsOn: i ? [ids[i - 1]] : undefined,
+      async executionHandler({ jobState }) {
+        await jobState.addEntity(createTestEntity());
+      },
+    }));
+    const stepStartStates = {
+      ...getDefaultStepStartStates(steps),
+      c: { disabled: true },
+    };
+
+    const results = await executeSteps(
+      steps,
+      stepStartStates,
+      new FileSystemGraphObjectStore(),
+      (stepId) => ({
+        stepId,
+        enqueue: () => Promise.resolve(),
+        waitUntilUploadsComplete: () =>
+          Promise.reject(new UploadError('Expected error', ['test'])),
+      }),
+    );
+
+    expect(results.find((r) => r.id === 'b')?.status).toBe(
+      StepResultStatus.FAILURE,
+    );
+    expect(results.find((r) => r.id === 'c')?.status).toBe(
+      StepResultStatus.DISABLED,
+    );
   });
 
   test('logs error after step fails', async () => {

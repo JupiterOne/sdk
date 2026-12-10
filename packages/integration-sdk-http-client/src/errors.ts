@@ -42,6 +42,8 @@ export class ResponseBodyError extends Error {
   }
 }
 
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
+
 async function getErrorBody(
   response: Response,
   logger: IntegrationLogger,
@@ -49,7 +51,16 @@ async function getErrorBody(
 ) {
   let errorBody: string | undefined;
   try {
-    errorBody = await response.text();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of response.body ?? []) {
+      chunks.push(Buffer.from(chunk));
+      size += chunks[chunks.length - 1].length;
+      if (size >= MAX_ERROR_BODY_BYTES) break;
+    }
+    errorBody = Buffer.concat(chunks)
+      .subarray(0, MAX_ERROR_BODY_BYTES)
+      .toString('utf8');
     if (logErrorBody) {
       logger.error({ errBody: errorBody }, 'Encountered error from API');
     }

@@ -167,9 +167,9 @@ export function executeStepDependencyGraph<
             ([key, value]) => [key, value.total],
           ),
         ),
-        startTime,
-        endTime,
-        duration,
+        startTime: startTime ?? existingResult.startTime,
+        endTime: endTime ?? existingResult.endTime,
+        duration: duration ?? existingResult.duration,
         partialTypes: Array.from(
           new Set(existingResult.partialTypes.concat(partialTypes ?? [])),
         ),
@@ -509,7 +509,11 @@ export function executeStepDependencyGraph<
        * Because the 'createStepGraphObjectDataUploader' needs a step I'm using the last step as it
        */
       let uploader: StepGraphObjectDataUploader | undefined;
-      const lastStep = Array.from(stepResultsMap.keys()).pop() as string;
+      const results = Array.from(stepResultsMap.values());
+      const lastStep = (
+        results.filter((r) => r.status !== StepResultStatus.DISABLED).pop() ??
+        results[results.length - 1]
+      ).id;
       if (createStepGraphObjectDataUploader) {
         uploader = createStepGraphObjectDataUploader(lastStep);
       }
