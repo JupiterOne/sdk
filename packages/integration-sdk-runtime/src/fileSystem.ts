@@ -12,7 +12,10 @@ import getFolderSize from 'get-folder-size';
 import * as zlib from 'zlib';
 import { promisify } from 'util';
 import { FlushedGraphObjectData } from './storage/types';
-import { readGraphObjectFile } from './storage/FileSystemGraphObjectStore/indices';
+import {
+  entityFileCache,
+  readGraphObjectFile,
+} from './storage/FileSystemGraphObjectStore/indices';
 import { Entity, Relationship } from '@jupiterone/integration-sdk-core';
 
 const brotliCompress = promisify(zlib.brotliCompress);
@@ -161,19 +164,18 @@ export async function writeFileToPath({
  * @returns JSON contained in file
  */
 export async function readJsonFromPath<T>(path: string) {
-  let fileStr: string;
+  return JSON.parse(await readTextFromPath(path)) as T;
+}
 
+export async function readTextFromPath(path: string) {
   if (isCompressionEnabled()) {
     // Specifying 'utf-8' as the second argument to `readFile` will cause the
     // Brotli decompression to fail. We should specify the encoding in the
     // call to Buffer.toString(...) instead.
     const file = await fs.readFile(path);
-    fileStr = (await brotliDecompress(file)).toString('utf-8');
-  } else {
-    fileStr = await fs.readFile(path, 'utf8');
+    return (await brotliDecompress(file)).toString('utf-8');
   }
-
-  return JSON.parse(fileStr) as T;
+  return fs.readFile(path, 'utf8');
 }
 
 interface SymlinkInput {
@@ -323,6 +325,7 @@ export function isRootStorageDirectoryPresent(): Promise<boolean> {
  * abort every run before its first step.
  */
 export async function removeStorageDirectory() {
+  entityFileCache.clear();
   const rootStorageDir = getRootStorageDirectory();
   // `stat`, not `lstat`: a storage directory that is a symlink to a volume
   // still has to be emptied. Its entries are removed without following links.
