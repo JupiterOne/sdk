@@ -35,11 +35,33 @@ afterEach(async () => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-test('reads a large error body without stalling', async () => {
-  const body = 'x'.repeat(200_000);
+test('keeps 64 KB of a 900 KB error body and frees the connection', async () => {
+  const body = 'x'.repeat(900_000);
+  handler = (req, res) =>
+    req.url === '/next' ? res.end('ok') : res.writeHead(500).end(body);
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+  const response = await fetch(baseUrl, { agent });
+
+  const error = await retryableRequestError({
+    endpoint: '/',
+    response,
+    logger,
+    logErrorBody: false,
+  });
+
+  expect((error.cause as any).bodyError).toHaveLength(64 * 1024);
+  const next = await fetch(`${baseUrl}/next`, { agent, timeout: 2000 });
+  expect(await next.text()).toBe('ok');
+  agent.destroy();
+});
+
+test('stops reading an endless error body after 1 MB', async () => {
   handler = (_req, res) => {
     res.writeHead(500);
-    res.end(body);
+    const chunk = 'x'.repeat(64 * 1024);
+    const write = () => res.write(chunk) && setImmediate(write);
+    res.on('drain', write);
+    write();
   };
   const response = await fetch(baseUrl);
 
@@ -50,7 +72,7 @@ test('reads a large error body without stalling', async () => {
     logErrorBody: false,
   });
 
-  expect((error.cause as any).bodyError).toHaveLength(body.length);
+  expect((error.cause as any).bodyError).toHaveLength(64 * 1024);
 });
 
 class SignalIgnoringClient extends TestClient {
@@ -128,3 +150,47 @@ test('rate limit throttling waits before the next request, outside the attempt t
   expect(sentAt).toHaveLength(2);
   expect(sentAt[1] - sentAt[0]).toBeGreaterThanOrEqual(900);
 });
+
+test.each([
+  { name: 'retry after an error', firstAttempt: 'error' },
+  { name: 'cycle restarted after a timeout', firstAttempt: 'hang' },
+])(
+  'a $name waits for a rate-limit reset seen by another request',
+  async ({ firstAttempt }) => {
+    const sentAt: Record<string, number[]> = { '/a': [], '/b': [] };
+    handler = (req, res) => {
+      const times = sentAt[req.url as string];
+      times.push(Date.now());
+      if (req.url === '/a') {
+        res
+          .writeHead(200, {
+            'ratelimit-limit': '100',
+            'ratelimit-remaining': '1',
+            'ratelimit-reset': '0',
+          })
+          .end('{}');
+      } else if (times.length === 1) {
+        if (firstAttempt === 'error') {
+          setTimeout(() => res.writeHead(503).end(), 200);
+        }
+      } else {
+        res.writeHead(200).end('{}');
+      }
+    };
+    const client = new TestClient({
+      baseUrl,
+      logger,
+      integrationConfig: {},
+      retryOptions: { timeout: 400, delay: 1, timeoutMaxAttempts: 1 },
+      rateLimitThrottling: { threshold: 0.5, resetMode: 'remaining_epoch_s' },
+    });
+
+    const b = client['retryableRequest']('/b');
+    await sleep(50);
+    await (await client['retryableRequest']('/a')).json();
+    expect((await b).status).toBe(200);
+
+    expect(sentAt['/b']).toHaveLength(2);
+    expect(sentAt['/b'][1] - sentAt['/a'][0]).toBeGreaterThanOrEqual(900);
+  },
+);

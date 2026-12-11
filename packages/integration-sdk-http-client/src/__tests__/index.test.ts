@@ -131,6 +131,18 @@ describe('APIClient', () => {
       );
     });
 
+    it('should keep the slash before a query-only endpoint', () => {
+      const client = new MockAPIClient({
+        baseUrl: 'https://api.example.com/api/v1',
+        logger: mockLogger,
+        integrationConfig: {},
+      });
+
+      expect((client as any).withBaseUrl('?page=2')).toBe(
+        'https://api.example.com/api/v1/?page=2',
+      );
+    });
+
     it('should keep percent-encoded path and query values', () => {
       const client = new MockAPIClient({
         baseUrl: 'https://api.example.com/api/v1',

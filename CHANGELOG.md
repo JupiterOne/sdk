@@ -20,24 +20,24 @@ and this project adheres to
 
 ## Fixed
 
-- runtime: when the upload at the end of a run fails, the last step is marked
-  failed and its types partial, as intended. Before, the error handler threw
-  `Node does not exist`, which rejected the whole run and skipped
-  `summary.json`.
+- runtime: when the upload at the end of a run fails, the last step that ran is
+  marked failed and its types partial, as intended, and keeps its timings.
+  Before, the error handler threw `Node does not exist`, which rejected the
+  whole run and skipped `summary.json`.
 - http-client: `withBaseUrl` no longer decodes the URL, so percent-encoded path
   and query values (`%2B`, `%26`, `%23`, `%2F`, `%25`) reach the provider
   unchanged. Before, `cursor=ab%2Bcd` was sent as `cursor=ab+cd` and a literal
   `%` threw `URIError`.
 - http-client: error responses with a body over about 16 KB no longer stall
-  until the attempt timeout. The error body is read once instead of through
-  `response.clone()`.
+  until the attempt timeout. The error body is read once, up to 64 KB, instead
+  of through `response.clone()`.
 - http-client: an attempt that hits the timeout is aborted, so it can no longer
   keep retrying in the background next to the restarted cycle.
 - http-client: rate-limit throttling waits before the next request instead of
   sleeping inside the attempt after a response arrives. Before, a reset longer
   than the attempt timeout discarded the response and resent the request. The
-  wait applies to every request of the client, and `withRateLimiting` now wraps
-  the whole retry cycle rather than each attempt.
+  wait also applies to retries and restarted cycles, and `withRateLimiting` now
+  wraps the whole retry cycle rather than each attempt.
 - http-client: `retryableRequestError` and `fatalRequestError` consume the
   response body; read it before calling them if you need it.
 
