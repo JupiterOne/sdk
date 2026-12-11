@@ -9,6 +9,15 @@ and this project adheres to
 
 # Unreleased
 
+## Changed
+
+- runtime: upload batch sizing and the upload body share one `JSON.stringify`
+  per graph object, and batches are sized as they are uploaded instead of all at
+  once. Before, each object was stringified separately for sizing and for the
+  body.
+- runtime: `ApiClient.post` sends a string body as is instead of JSON-encoding
+  it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
+
 ## Fixed
 
 - runtime: when the upload at the end of a run fails, the last step is marked

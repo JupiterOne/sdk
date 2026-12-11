@@ -14,6 +14,7 @@ import {
 } from '@jupiterone/integration-sdk-core';
 import { SynchronizationJobContext, uploadGraphObjectData } from '..';
 import { getSizeOfObject } from '../batchBySize';
+import { postCalls } from '../../../test/util/request';
 export const BYTES_IN_MB = 1048576;
 
 function createFlushedGraphObjectData(
@@ -61,8 +62,8 @@ describe('#createPersisterApiStepGraphObjectDataUploader', () => {
       350, //bytes
     );
 
-    const entityCalls = postSpy.mock.calls.filter((c) => c[1].entities);
-    const relationshipsCalls = postSpy.mock.calls.filter(
+    const entityCalls = postCalls(postSpy).filter((c) => c[1].entities);
+    const relationshipsCalls = postCalls(postSpy).filter(
       (c) => c[1].relationships,
     );
 
@@ -92,8 +93,8 @@ describe('#createPersisterApiStepGraphObjectDataUploader', () => {
 
     await uploadGraphObjectData(synchronizationJobContext, flushedObjectData);
 
-    const entityCalls = postSpy.mock.calls.filter((c) => c[1].entities);
-    const relationshipsCalls = postSpy.mock.calls.filter(
+    const entityCalls = postCalls(postSpy).filter((c) => c[1].entities);
+    const relationshipsCalls = postCalls(postSpy).filter(
       (c) => c[1].relationships,
     );
 
@@ -131,8 +132,8 @@ describe('#createPersisterApiStepGraphObjectDataUploader', () => {
         bytesToBatch,
       );
 
-      const entityCalls = postSpy.mock.calls.filter((c) => c[1].entities);
-      const relationshipsCalls = postSpy.mock.calls.filter(
+      const entityCalls = postCalls(postSpy).filter((c) => c[1].entities);
+      const relationshipsCalls = postCalls(postSpy).filter(
         (c) => c[1].relationships,
       );
       for (const call of entityCalls) {
@@ -171,7 +172,7 @@ describe('#createPersisterApiStepGraphObjectDataUploader', () => {
       bytesToBatch,
     );
 
-    const calls = postSpy.mock.calls.map((c) => c[1]);
+    const calls = postCalls(postSpy).map((c) => c[1]);
     const entityCalls = calls.filter((c) => (c as any).entities) as {
       entities: Entity[];
     }[];
@@ -240,7 +241,7 @@ describe('#createPersisterApiStepGraphObjectDataUploader', () => {
       bytesToBatch,
     );
 
-    const calls = postSpy.mock.calls.map((c) => c[1]);
+    const calls = postCalls(postSpy).map((c) => c[1]);
     const entityCalls = calls.filter((c) => c.entities);
     const relationshipsCalls = calls.filter((c) => c.relationships);
     expect(entityCalls.length).toBe(1);

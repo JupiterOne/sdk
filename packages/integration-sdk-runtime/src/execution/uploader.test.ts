@@ -15,7 +15,7 @@ import { SynchronizationJobContext } from '../synchronization';
 import { createApiClient, getApiBaseUrl } from '../api';
 import { generateSynchronizationJob } from '../synchronization/__tests__/util/generateSynchronizationJob';
 import { createMockIntegrationLogger } from '../../test/util/fixtures';
-import { getExpectedRequestHeaders } from '../../test/util/request';
+import { getExpectedRequestHeaders, postCalls } from '../../test/util/request';
 import { UploadError } from '@jupiterone/integration-sdk-core';
 
 function createFlushedGraphObjectData(): FlushedGraphObjectData {
@@ -228,21 +228,21 @@ describe('#createPersisterApiStepGraphObjectDataUploader', () => {
     const expectedRequestHeaders = getExpectedRequestHeaders();
 
     for (const { entities, relationships } of flushed) {
-      expect(postSpy).toHaveBeenCalledWith(
+      expect(postCalls(postSpy)).toContainEqual([
         `/persister/synchronization/jobs/${job.id}/entities`,
         {
           entities,
         },
         expectedRequestHeaders,
-      );
+      ]);
 
-      expect(postSpy).toHaveBeenCalledWith(
+      expect(postCalls(postSpy)).toContainEqual([
         `/persister/synchronization/jobs/${job.id}/relationships`,
         {
           relationships,
         },
         expectedRequestHeaders,
-      );
+      ]);
     }
   });
 });
