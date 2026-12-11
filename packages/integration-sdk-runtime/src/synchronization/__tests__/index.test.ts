@@ -29,7 +29,10 @@ import { createIntegrationLogger } from '../../logger';
 
 import { getRootStorageDirectory, readJsonFromPath } from '../../fileSystem';
 import { generateSynchronizationJob } from './util/generateSynchronizationJob';
-import { getExpectedRequestHeaders } from '../../../test/util/request';
+import {
+  getExpectedRequestHeaders,
+  postCalls,
+} from '../../../test/util/request';
 
 import * as shrinkBatchRawData from '../shrinkBatchRawData';
 
@@ -182,7 +185,7 @@ describe('uploadCollectedData', () => {
     expect(postSpy).toHaveBeenCalledTimes(4);
 
     const expectedRequestHeaders = getExpectedRequestHeaders();
-    expect(postSpy).toHaveBeenCalledWith(
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/entities`,
       {
         entities: times(3, (index) =>
@@ -190,8 +193,8 @@ describe('uploadCollectedData', () => {
         ),
       },
       expectedRequestHeaders,
-    );
-    expect(postSpy).toHaveBeenCalledWith(
+    ]);
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/entities`,
       {
         entities: times(3, (index) =>
@@ -199,8 +202,8 @@ describe('uploadCollectedData', () => {
         ),
       },
       expectedRequestHeaders,
-    );
-    expect(postSpy).toHaveBeenCalledWith(
+    ]);
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/relationships`,
       {
         relationships: times(2, (index) =>
@@ -208,14 +211,14 @@ describe('uploadCollectedData', () => {
         ),
       },
       expectedRequestHeaders,
-    );
-    expect(postSpy).toHaveBeenCalledWith(
+    ]);
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/relationships`,
       {
         relationships: [expect.objectContaining({ _key: `relationship-3` })],
       },
       expectedRequestHeaders,
-    );
+    ]);
   });
 
   test('should decompress data if INTEGRATION_FILE_COMPRESSION_ENABLED is set', async () => {
@@ -254,7 +257,7 @@ describe('uploadCollectedData', () => {
     expect(postSpy).toHaveBeenCalledTimes(4);
     const expectedRequestHeaders = getExpectedRequestHeaders();
 
-    expect(postSpy).toHaveBeenCalledWith(
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/entities`,
       {
         entities: times(3, (index) =>
@@ -262,8 +265,8 @@ describe('uploadCollectedData', () => {
         ),
       },
       expectedRequestHeaders,
-    );
-    expect(postSpy).toHaveBeenCalledWith(
+    ]);
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/entities`,
       {
         entities: times(3, (index) =>
@@ -271,8 +274,8 @@ describe('uploadCollectedData', () => {
         ),
       },
       expectedRequestHeaders,
-    );
-    expect(postSpy).toHaveBeenCalledWith(
+    ]);
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/relationships`,
       {
         relationships: times(2, (index) =>
@@ -280,14 +283,14 @@ describe('uploadCollectedData', () => {
         ),
       },
       expectedRequestHeaders,
-    );
-    expect(postSpy).toHaveBeenCalledWith(
+    ]);
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/relationships`,
       {
         relationships: [expect.objectContaining({ _key: `relationship-3` })],
       },
       expectedRequestHeaders,
-    );
+    ]);
   });
 });
 
@@ -432,17 +435,17 @@ describe('synchronizeCollectedData', () => {
       },
     );
 
-    expect(postSpy).toHaveBeenCalledWith(
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/entities`,
       { entities: expect.any(Array) },
       expectedRequestHeaders,
-    );
+    ]);
 
-    expect(postSpy).toHaveBeenCalledWith(
+    expect(postCalls(postSpy)).toContainEqual([
       `/persister/synchronization/jobs/${job.id}/relationships`,
       { relationships: expect.any(Array) },
       expectedRequestHeaders,
-    );
+    ]);
 
     expect(postSpy).toHaveBeenNthCalledWith(
       8,

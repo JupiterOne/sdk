@@ -11,6 +11,12 @@ and this project adheres to
 
 ## Changed
 
+- runtime: upload batch sizing and the upload body share one `JSON.stringify`
+  per graph object, and batches are sized as they are uploaded instead of all at
+  once. Before, each object was stringified separately for sizing and for the
+  body.
+- runtime: `ApiClient.post` sends a string body as is instead of JSON-encoding
+  it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
 - runtime: a failed upload logs the entity and relationship counts instead of
   the whole batch.
 - core: `createIntegrationEntity` checks source properties against a `Set` and
