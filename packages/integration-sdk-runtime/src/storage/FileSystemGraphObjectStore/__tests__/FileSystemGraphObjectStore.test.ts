@@ -11,7 +11,9 @@ import {
   FileSystemGraphObjectStore,
   FileSystemGraphObjectStoreParams,
   DEFAULT_GRAPH_OBJECT_FILE_SIZE,
+  FLUSH_CHUNK_CONCURRENCY,
 } from '../FileSystemGraphObjectStore';
+import * as flushDataToDiskModule from '../flushDataToDisk';
 
 import {
   createTestEntity,
@@ -279,6 +281,49 @@ describe('flush', () => {
     expect(flushRelationshipsSpy).toHaveBeenCalledTimes(1);
   });
 });
+
+test.each(['entities', 'relationships'] as const)(
+  'should write at most FLUSH_CHUNK_CONCURRENCY %s chunks at once',
+  async (collectionType) => {
+    const { flushDataToDisk } = flushDataToDiskModule;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const spy = jest
+      .spyOn(flushDataToDiskModule, 'flushDataToDisk')
+      .mockImplementation(async (input) => {
+        maxInFlight = Math.max(maxInFlight, ++inFlight);
+        try {
+          return await flushDataToDisk(input);
+        } finally {
+          inFlight--;
+        }
+      });
+    const { storageDirectoryPath, store } = setupFileSystemObjectStore({
+      graphObjectFileSize: 1,
+    });
+
+    try {
+      if (collectionType === 'entities') {
+        await store.addEntities(
+          storageDirectoryPath,
+          times(20, () => createTestEntity()),
+        );
+        await store.flushEntitiesToDisk(undefined, true);
+      } else {
+        await store.addRelationships(
+          storageDirectoryPath,
+          times(20, () => createTestRelationship()),
+        );
+        await store.flushRelationshipsToDisk(undefined, true);
+      }
+
+      expect(spy).toHaveBeenCalledTimes(20);
+      expect(maxInFlight).toEqual(FLUSH_CHUNK_CONCURRENCY);
+    } finally {
+      spy.mockRestore();
+    }
+  },
+);
 
 describe('addEntities', () => {
   test('should automatically flush entities to disk after hitting a certain threshold', async () => {
