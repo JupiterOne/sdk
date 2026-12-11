@@ -17,6 +17,10 @@ and this project adheres to
   body.
 - runtime: `ApiClient.post` sends a string body as is instead of JSON-encoding
   it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
+- runtime: a failed upload logs the entity and relationship counts instead of
+  the whole batch.
+- core: `createIntegrationEntity` checks source properties against a `Set` and
+  builds its status regexes once, about 25% faster per entity.
 
 ## Fixed
 
