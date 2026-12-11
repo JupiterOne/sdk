@@ -5,7 +5,11 @@ import { vol } from 'memfs';
 import { randomUUID as uuid } from 'crypto';
 import times from 'lodash/times';
 
-import { getRootStorageDirectory } from '../../../fileSystem';
+import {
+  getRootStorageDirectory,
+  removeStorageDirectory,
+} from '../../../fileSystem';
+import { entityFileCache } from '../indices';
 
 import {
   FileSystemGraphObjectStore,
@@ -502,6 +506,83 @@ describe('findEntity', () => {
       Promise.resolve(undefined),
     );
     expect(entityOnDiskLocationMapGetSpy).toHaveLastReturnedWith(undefined);
+  });
+
+  describe('parsed file cache', () => {
+    async function setupFlushedEntities() {
+      const { storageDirectoryPath, store } = setupFileSystemObjectStore();
+      const entities = times(10, () => createTestEntity({ _type: 'cached' }));
+      await store.addEntities(storageDirectoryPath, entities);
+      await store.flushEntitiesToDisk(undefined, true);
+      return { store, entities, readFile: jest.spyOn(fs, 'readFile') };
+    }
+
+    afterEach(() => {
+      entityFileCache.maxBytes = 32 * 1024 * 1024;
+      jest.restoreAllMocks();
+    });
+
+    test('reads a flushed file once across repeated lookups', async () => {
+      const { store, entities, readFile } = await setupFlushedEntities();
+      for (const entity of [...entities, ...entities]) {
+        await expect(store.findEntity(entity._key)).resolves.toEqual(entity);
+      }
+      expect(readFile).toHaveBeenCalledTimes(1);
+    });
+
+    test('reads a flushed file once for concurrent lookups', async () => {
+      const { store, entities, readFile } = await setupFlushedEntities();
+      await expect(
+        Promise.all(entities.map((e) => store.findEntity(e._key))),
+      ).resolves.toEqual(entities);
+      expect(readFile).toHaveBeenCalledTimes(1);
+    });
+
+    test('retries a failed read on the next lookup', async () => {
+      const { store, entities, readFile } = await setupFlushedEntities();
+      readFile.mockRejectedValueOnce(new Error('boom'));
+      await expect(store.findEntity(entities[0]._key)).rejects.toThrow(
+        /Failed to read integration file/,
+      );
+      await expect(store.findEntity(entities[0]._key)).resolves.toEqual(
+        entities[0],
+      );
+      expect(readFile).toHaveBeenCalledTimes(2);
+    });
+
+    test('returns independent copies', async () => {
+      const { store, entities } = await setupFlushedEntities();
+      const found = (await store.findEntity(entities[0]._key))!;
+      found.name = 'mutated';
+      await expect(store.findEntity(entities[0]._key)).resolves.toEqual(
+        entities[0],
+      );
+    });
+
+    test('does not keep files over the byte cap', async () => {
+      const { store, entities, readFile } = await setupFlushedEntities();
+      entityFileCache.maxBytes = 1;
+      await store.findEntity(entities[0]._key);
+      await store.findEntity(entities[0]._key);
+      expect(readFile).toHaveBeenCalledTimes(2);
+    });
+
+    test('is cleared when the storage directory is removed', async () => {
+      const { store, entities } = await setupFlushedEntities();
+      await store.findEntity(entities[0]._key);
+      await removeStorageDirectory();
+      await expect(store.findEntity(entities[0]._key)).rejects.toThrow(
+        /Failed to read integration file/,
+      );
+    });
+
+    test('is not filled by iterateEntities', async () => {
+      const { store, entities, readFile } = await setupFlushedEntities();
+      await store.iterateEntities({ _type: 'cached' }, () => undefined);
+      readFile.mockClear();
+      await store.findEntity(entities[0]._key);
+      expect(readFile).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

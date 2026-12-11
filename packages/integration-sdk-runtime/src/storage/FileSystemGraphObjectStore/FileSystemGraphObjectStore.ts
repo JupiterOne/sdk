@@ -15,12 +15,11 @@ import {
 
 import { flushDataToDisk } from './flushDataToDisk';
 import {
+  entityFileCache,
   iterateEntityTypeIndex,
   iterateRelationshipTypeIndex,
-  readGraphObjectFile,
 } from './indices';
 import { InMemoryGraphObjectStore } from '../memory';
-import { FlushedEntityData } from '../types';
 import { getRootStorageAbsolutePath } from '../../fileSystem';
 import { BigMap } from '../../execution/utils/bigMap';
 import { chunk, min } from 'lodash';
@@ -206,13 +205,10 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
     const entityLocationOnDisk = this.entityOnDiskLocationMap.get(_key);
     if (!entityLocationOnDisk) return;
 
-    const filePath = getRootStorageAbsolutePath(
-      entityLocationOnDisk.graphDataPath,
+    const entities = await entityFileCache.read(
+      getRootStorageAbsolutePath(entityLocationOnDisk.graphDataPath),
     );
-    const { entities } = await readGraphObjectFile<FlushedEntityData>({
-      filePath,
-    });
-    return entities[entityLocationOnDisk.index];
+    return structuredClone(entities[entityLocationOnDisk.index]);
   }
 
   async iterateEntities<T extends Entity = Entity>(
