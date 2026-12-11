@@ -2,8 +2,7 @@ const FINGERPRINT_WORDS = 4;
 const MAX_LOAD_FACTOR = 0.7;
 
 /**
- * Open-addressing table over a Uint32Array keyed by each key's 128-bit MurmurHash3 fingerprint, so key strings are not
- * retained. Each slot holds the fingerprint then `valueWords` words that callers read and write through `slots`.
+ * Open-addressing table keyed by 128-bit MurmurHash3 key fingerprints, with `valueWords` caller-owned words per slot.
  */
 export class HashedKeyTable {
   slots: Uint32Array;
@@ -75,22 +74,18 @@ export class HashedKeyTable {
 
   private grow() {
     const previous = this.slots;
+    this.slots = new Uint32Array(this.capacity * 2 * this.wordsPerSlot);
     this.capacity *= 2;
-    this.slots = new Uint32Array(this.capacity * this.wordsPerSlot);
 
-    for (
-      let offset = 0;
-      offset < previous.length;
-      offset += this.wordsPerSlot
-    ) {
-      if (previous[offset] !== 0) {
-        this.fingerprint.set(
-          previous.subarray(offset, offset + FINGERPRINT_WORDS),
-        );
-        this.slots.set(
-          previous.subarray(offset, offset + this.wordsPerSlot),
-          this.probe(),
-        );
+    const words = this.wordsPerSlot;
+    for (let offset = 0; offset < previous.length; offset += words) {
+      if (previous[offset] === 0) continue;
+      for (let i = 0; i < FINGERPRINT_WORDS; i++) {
+        this.fingerprint[i] = previous[offset + i];
+      }
+      const target = this.probe();
+      for (let i = 0; i < words; i++) {
+        this.slots[target + i] = previous[offset + i];
       }
     }
   }

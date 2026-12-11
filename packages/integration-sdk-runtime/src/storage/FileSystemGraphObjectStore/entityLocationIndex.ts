@@ -1,8 +1,7 @@
 import { HashedKeyTable } from '../../execution/utils/hashedKeyTable';
 
 /**
- * Maps each flushed entity `_key` to its file and position by key fingerprint, storing each file path once.
- * Callers must check the `_key` they read back, since a fingerprint collision returns another entity's location.
+ * Maps flushed entity keys to their file and position by key fingerprint, so callers must check the `_key` read back.
  */
 export class EntityLocationIndex {
   private readonly table: HashedKeyTable;
