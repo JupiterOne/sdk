@@ -208,7 +208,9 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
     const entities = await entityFileCache.read(
       getRootStorageAbsolutePath(entityLocationOnDisk.graphDataPath),
     );
-    return structuredClone(entities[entityLocationOnDisk.index]);
+    const entity = entities[entityLocationOnDisk.index];
+    // A JSON copy, not structuredClone, so the objects belong to the caller's realm (Jest sandboxes).
+    return entity && JSON.parse(JSON.stringify(entity));
   }
 
   async iterateEntities<T extends Entity = Entity>(

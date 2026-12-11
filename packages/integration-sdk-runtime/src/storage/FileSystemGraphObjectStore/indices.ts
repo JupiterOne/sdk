@@ -103,7 +103,7 @@ type CachedEntityFile = { entities: Promise<Entity[]>; bytes?: number };
  * LRU of parsed entity files for `findEntity`, capped by decoded file length; files are written once under unique names, so entries never go stale.
  */
 class EntityFileCache {
-  maxBytes = 32 * 1024 * 1024;
+  maxBytes = 8 * 1024 * 1024;
   private bytes = 0;
   private readonly files = new Map<string, CachedEntityFile>();
 
@@ -117,7 +117,10 @@ class EntityFileCache {
     const entry: CachedEntityFile = {
       entities: readParsedGraphObjectFile<FlushedEntityData>(filePath).then(
         ({ data, bytes }) => {
-          if (this.files.get(filePath) === entry) {
+          if (this.files.get(filePath) !== entry) return data.entities;
+          if (bytes > this.maxBytes) {
+            this.files.delete(filePath);
+          } else {
             entry.bytes = bytes;
             this.bytes += bytes;
             this.evict();

@@ -18,7 +18,7 @@ and this project adheres to
 - runtime: `ApiClient.post` sends a string body as is instead of JSON-encoding
   it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
 - runtime: `FileSystemGraphObjectStore.findEntity` keeps the last parsed entity
-  files (up to 32 MB of file text) and returns a copy of the entity, so repeated
+  files (up to 8 MB of file text) and returns a copy of the entity, so repeated
   lookups in the same file no longer re-read and re-parse it.
 
 ## Fixed

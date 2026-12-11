@@ -518,7 +518,8 @@ describe('findEntity', () => {
     }
 
     afterEach(() => {
-      entityFileCache.maxBytes = 32 * 1024 * 1024;
+      entityFileCache.maxBytes = 8 * 1024 * 1024;
+      entityFileCache.clear();
       jest.restoreAllMocks();
     });
 
@@ -554,9 +555,52 @@ describe('findEntity', () => {
       const { store, entities } = await setupFlushedEntities();
       const found = (await store.findEntity(entities[0]._key))!;
       found.name = 'mutated';
-      await expect(store.findEntity(entities[0]._key)).resolves.toEqual(
-        entities[0],
+      await expect(store.findEntity(entities[0]._key)).resolves.toStrictEqual(
+        JSON.parse(JSON.stringify(entities[0])),
       );
+    });
+
+    async function flushTypes(
+      store: FileSystemGraphObjectStore,
+      types: string[],
+      extra = {},
+    ) {
+      const byType = types.map((_type) =>
+        times(5, () => createTestEntity({ _type, ...extra })),
+      );
+      await store.addEntities('step', byType.flat());
+      await store.flushEntitiesToDisk(undefined, true);
+      return byType.map((entities) => entities[0]._key);
+    }
+
+    test('evicts the least recently used file', async () => {
+      const { store } = setupFileSystemObjectStore();
+      const [a, b, c] = await flushTypes(store, ['a', 'b', 'c']);
+      const readFile = jest.spyOn(fs, 'readFile');
+      await store.findEntity(a);
+      entityFileCache.maxBytes = (entityFileCache as any).bytes * 2.5;
+      await store.findEntity(b);
+      await store.findEntity(a);
+      await store.findEntity(c);
+      readFile.mockClear();
+      await store.findEntity(a);
+      expect(readFile).toHaveBeenCalledTimes(0);
+      await store.findEntity(b);
+      expect(readFile).toHaveBeenCalledTimes(1);
+    });
+
+    test('a file over the cap does not evict others', async () => {
+      const { store } = setupFileSystemObjectStore();
+      const [small] = await flushTypes(store, ['small']);
+      const [big] = await flushTypes(store, ['big'], {
+        blob: 'x'.repeat(100_000),
+      });
+      const readFile = jest.spyOn(fs, 'readFile');
+      await store.findEntity(small);
+      entityFileCache.maxBytes = (entityFileCache as any).bytes * 2;
+      await store.findEntity(big);
+      await store.findEntity(small);
+      expect(readFile).toHaveBeenCalledTimes(2);
     });
 
     test('does not keep files over the byte cap', async () => {
