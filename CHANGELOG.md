@@ -15,6 +15,9 @@ and this project adheres to
   per graph object, and batches are sized as they are uploaded instead of all at
   once. Before, each object was stringified separately for sizing and for the
   body.
+- runtime: a flush to disk writes at most 4 chunks (of `graphObjectFileSize`
+  objects each) at once instead of all of them, so it no longer holds the whole
+  flush buffer as JSON strings at the same time.
 - runtime: `ApiClient.post` sends a string body as is instead of JSON-encoding
   it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
 
