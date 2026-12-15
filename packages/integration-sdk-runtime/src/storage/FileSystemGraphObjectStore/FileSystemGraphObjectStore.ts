@@ -1,4 +1,5 @@
 import { Sema } from 'async-sema';
+import pMap from 'p-map';
 
 import {
   Entity,
@@ -35,6 +36,9 @@ export const MAX_GRAPH_OBJECT_BUFFER_THRESHOLD_IN_BYTES =
 // it is important that this value is set to 1
 // to ensure that only one operation can be performed at a time.
 const BINARY_SEMAPHORE_CONCURRENCY = 1;
+
+// Each in-flight chunk holds its JSON in memory, so this bounds a flush's extra heap.
+export const FLUSH_CHUNK_CONCURRENCY = 4;
 
 export interface FileSystemGraphObjectStoreParams {
   integrationSteps?: IntegrationStep[];
@@ -345,8 +349,9 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
           );
 
           try {
-            await Promise.all(
-              chunks.map(async (data, chunkIndex) => {
+            await pMap(
+              chunks,
+              async (data, chunkIndex) => {
                 const graphObjectsToFilePaths = await flushDataToDisk({
                   storageDirectoryPath: stepId,
                   collectionType: 'entities',
@@ -376,7 +381,8 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
                   },
                   'Entity chunk flushed successfully',
                 );
-              }),
+              },
+              { concurrency: FLUSH_CHUNK_CONCURRENCY },
             );
           } catch (error) {
             this.logger?.error(
@@ -473,8 +479,9 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
           );
 
           try {
-            await Promise.all(
-              chunks.map(async (data, chunkIndex) => {
+            await pMap(
+              chunks,
+              async (data, chunkIndex) => {
                 await flushDataToDisk({
                   storageDirectoryPath: stepId,
                   collectionType: 'relationships',
@@ -491,7 +498,8 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
                   },
                   'Relationship chunk flushed successfully',
                 );
-              }),
+              },
+              { concurrency: FLUSH_CHUNK_CONCURRENCY },
             );
           } catch (error) {
             this.logger?.error(
