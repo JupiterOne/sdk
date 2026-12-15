@@ -1,8 +1,6 @@
 import { IntegrationDuplicateKeyError } from '@jupiterone/integration-sdk-core';
-import {
-  HashedDuplicateKeyTracker,
-  murmurHash3x86128,
-} from './hashedDuplicateKeyTracker';
+import { HashedDuplicateKeyTracker } from './hashedDuplicateKeyTracker';
+import { murmurHash3x86128 } from './utils/hashedKeyTable';
 
 describe('HashedDuplicateKeyTracker', () => {
   test('has key returns true only for registered keys', () => {

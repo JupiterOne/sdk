@@ -11,6 +11,11 @@ and this project adheres to
 
 ## Changed
 
+- runtime: `FileSystemGraphObjectStore` finds flushed entities through a hashed
+  index that stores a 128-bit fingerprint of each `_key` instead of the key
+  string, and each file path once instead of once per entity. `findEntity`
+  checks the `_key` it reads back and returns `undefined` on a mismatch.
+
 - runtime: upload batch sizing and the upload body share one `JSON.stringify`
   per graph object, and batches are sized as they are uploaded instead of all at
   once. Before, each object was stringified separately for sizing and for the
