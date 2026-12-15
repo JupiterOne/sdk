@@ -9,6 +9,8 @@ and this project adheres to
 
 # Unreleased
 
+# 18.3.3 - 2026-12-11
+
 ## Changed
 
 - runtime: upload batch sizing and the upload body share one `JSON.stringify`
