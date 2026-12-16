@@ -371,6 +371,9 @@ export function executeStepDependencyGraph<
       const ingestionSourceLogFields = step.ingestionSourceId
         ? { ingestionSourceId: step.ingestionSourceId }
         : {};
+      // Summaries measure what a step collected, so they are logged even when
+      // LOG_LEVEL would drop an info line. `child` leaves `logger` as it was.
+      const summaryLogger = logger.child({ level: 'info' });
 
       logger.stepStart(step);
       const startTime = Date.now();
@@ -405,7 +408,7 @@ export function executeStepDependencyGraph<
         const stepDuration = Date.now() - startTime;
         context.logger.stepSuccess(step);
 
-        logger.info(
+        summaryLogger.info(
           {
             status,
             stepId,
@@ -419,7 +422,7 @@ export function executeStepDependencyGraph<
         );
       } catch (err) {
         const stepDuration = Date.now() - startTime;
-        logger.info(
+        summaryLogger.info(
           {
             stepId,
             ...ingestionSourceLogFields,
