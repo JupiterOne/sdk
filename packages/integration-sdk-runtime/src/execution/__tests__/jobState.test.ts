@@ -490,6 +490,27 @@ describe('#TypeTracker', () => {
     });
   });
 
+  describe('#countStepRecords', () => {
+    test('should return 0 when step does not exist', () => {
+      expect(new TypeTracker().countStepRecords('a')).toBe(0);
+    });
+
+    test('should add up every type of one step only', () => {
+      const typeTracker = new TypeTracker();
+
+      for (const [stepId, _type, count] of [
+        ['a', 'my_type_1', 2],
+        ['a', 'my_type_1', 3],
+        ['a', 'my_type_2', 5],
+        ['b', 'my_type_1', 7],
+      ] as const) {
+        typeTracker.addStepGraphObjectType({ stepId, _type, count });
+      }
+
+      expect(typeTracker.countStepRecords('a')).toBe(10);
+    });
+  });
+
   describe('#summarizeStep', () => {
     test('should return empty summary when step does not exist', () => {
       const typeTracker = new TypeTracker();

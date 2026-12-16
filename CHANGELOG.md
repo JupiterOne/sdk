@@ -9,6 +9,12 @@ and this project adheres to
 
 # Unreleased
 
+## Added
+
+- runtime: the `Step summary` and `Failed step summary` logs include
+  `recordCount` (entities plus relationships the step added) and, for steps that
+  have one, `ingestionSourceId`.
+
 ## Changed
 
 - runtime: upload batch sizing and the upload body share one `JSON.stringify`
