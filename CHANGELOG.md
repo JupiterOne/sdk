@@ -9,8 +9,16 @@ and this project adheres to
 
 # Unreleased
 
+## Added
+
+- runtime: the `Step summary` and `Failed step summary` logs include
+  `recordCount` (entities plus relationships the step added) and, for steps that
+  have one, `ingestionSourceId`.
+
 ## Changed
 
+- runtime: the `Step summary` and `Failed step summary` logs are written at info
+  level whatever `LOG_LEVEL` is set to. Other logs still follow `LOG_LEVEL`.
 - runtime: upload batch sizing and the upload body share one `JSON.stringify`
   per graph object, and batches are sized as they are uploaded instead of all at
   once. Before, each object was stringified separately for sizing and for the

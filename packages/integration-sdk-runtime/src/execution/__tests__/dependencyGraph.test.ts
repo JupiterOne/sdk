@@ -157,6 +157,69 @@ describe('executeStepDependencyGraph', () => {
     });
   }
 
+  describe('step summary logs', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    async function runStep(
+      overrides: Pick<
+        IntegrationStep,
+        'executionHandler' | 'ingestionSourceId'
+      >,
+    ) {
+      const infoSpy = jest.spyOn(IntegrationLoggerImpl.prototype, 'info');
+      await executeSteps([
+        { id: 'a', name: 'a', entities: [], relationships: [], ...overrides },
+      ]);
+      return (message: string) =>
+        (infoSpy.mock.calls as unknown[][]).find(
+          (call) => call[1] === message,
+        )?.[0];
+    }
+
+    const addTwoEntities: IntegrationStep['executionHandler'] = async ({
+      jobState,
+    }) => {
+      await jobState.addEntities([createTestEntity(), createTestEntity()]);
+    };
+
+    test('should include the ingestion source and record count of a step that succeeds', async () => {
+      const findLog = await runStep({
+        ingestionSourceId: 'things',
+        executionHandler: addTwoEntities,
+      });
+
+      expect(findLog('Step summary')).toMatchObject({
+        stepId: 'a',
+        ingestionSourceId: 'things',
+        recordCount: 2,
+      });
+    });
+
+    test('should include the ingestion source and record count of a step that fails', async () => {
+      const findLog = await runStep({
+        ingestionSourceId: 'things',
+        executionHandler: async (context) => {
+          await addTwoEntities(context);
+          throw new Error('boom');
+        },
+      });
+
+      expect(findLog('Failed step summary')).toMatchObject({
+        stepId: 'a',
+        ingestionSourceId: 'things',
+        recordCount: 2,
+      });
+    });
+
+    test('should omit the ingestion source for a step without one', async () => {
+      const findLog = await runStep({ executionHandler: addTwoEntities });
+
+      const log = findLog('Step summary');
+      expect(log).toMatchObject({ stepId: 'a', recordCount: 2 });
+      expect(log).not.toHaveProperty('ingestionSourceId');
+    });
+  });
+
   test('executionHandler should have access to "jobState", "logger", and "instance" objects', async () => {
     let jobState: JobState;
     let instance: IntegrationInstance<{}>;
