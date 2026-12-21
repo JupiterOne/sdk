@@ -75,6 +75,15 @@ describe('HashedDuplicateKeyTracker', () => {
     );
   });
 
+  test.each([0, -1, 1.5])(
+    'rejects an original keys shard size of %p',
+    (originalKeysMapKeySpace) => {
+      expect(
+        () => new HashedDuplicateKeyTracker({ originalKeysMapKeySpace }),
+      ).toThrow('originalKeysMapKeySpace must be a positive integer');
+    },
+  );
+
   test('cannot list encountered keys', () => {
     const tracker = new HashedDuplicateKeyTracker();
     tracker.registerKey('test-key-1');

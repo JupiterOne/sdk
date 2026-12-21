@@ -33,9 +33,15 @@ export class HashedDuplicateKeyTracker implements DuplicateKeyTracker {
   }) {
     this.normalizationFunction =
       params?.normalizationFunction || ((_key) => _key);
-    this.originalKeys = new BigMap<string, string>(
-      params?.originalKeysMapKeySpace ?? DEFAULT_ORIGINAL_KEYS_MAP_KEY_SPACE,
-    );
+    const originalKeysMapKeySpace =
+      params?.originalKeysMapKeySpace ?? DEFAULT_ORIGINAL_KEYS_MAP_KEY_SPACE;
+    if (
+      !Number.isInteger(originalKeysMapKeySpace) ||
+      originalKeysMapKeySpace < 1
+    ) {
+      throw new Error('originalKeysMapKeySpace must be a positive integer');
+    }
+    this.originalKeys = new BigMap<string, string>(originalKeysMapKeySpace);
     this.capacity = nextPowerOfTwo(
       params?.initialCapacity ?? DEFAULT_INITIAL_CAPACITY,
     );
