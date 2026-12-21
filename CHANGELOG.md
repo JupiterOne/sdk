@@ -9,12 +9,7 @@ and this project adheres to
 
 # Unreleased
 
-## Fixed
-
-- runtime: the hashed duplicate key tracker (`USE_HASHED_DKT`) keeps the
-  original keys of normalized keys in a sharded map. With a single `Map`, a run
-  that normalizes most of its keys (Azure lowercases every key) failed every
-  step after ~16.7M keys with `RangeError: Map maximum size exceeded`.
+# 18.3.4 - 2026-12-21
 
 ## Changed
 
@@ -31,6 +26,10 @@ and this project adheres to
 
 ## Fixed
 
+- runtime: the hashed duplicate key tracker (`USE_HASHED_DKT`) keeps the
+  original keys of normalized keys in a sharded map. With a single `Map`, a run
+  that normalizes most of its keys (Azure lowercases every key) failed every
+  step after ~16.7M keys with `RangeError: Map maximum size exceeded`.
 - runtime: when the upload at the end of a run fails, the last step that ran is
   marked failed and its types partial, as intended, and keeps its timings.
   Before, the error handler threw `Node does not exist`, which rejected the
