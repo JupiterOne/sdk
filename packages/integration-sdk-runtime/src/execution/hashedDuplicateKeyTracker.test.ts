@@ -57,6 +57,24 @@ describe('HashedDuplicateKeyTracker', () => {
     );
   });
 
+  test('keeps original keys past one map shard', () => {
+    const tracker = new HashedDuplicateKeyTracker({
+      normalizationFunction: (_key) => _key.toLowerCase(),
+      originalKeysMapKeySpace: 10,
+    });
+    const keys = Array.from({ length: 35 }, (_, i) => `Key-${i}`);
+    keys.forEach((key) => tracker.registerKey(key));
+
+    expect(
+      keys.every(
+        (key) => tracker.getGraphObjectMetadata(key.toUpperCase()) === key,
+      ),
+    ).toBeTrue();
+    expect(() => tracker.registerKey('KEY-0')).toThrow(
+      IntegrationDuplicateKeyError,
+    );
+  });
+
   test('cannot list encountered keys', () => {
     const tracker = new HashedDuplicateKeyTracker();
     tracker.registerKey('test-key-1');

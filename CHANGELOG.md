@@ -9,6 +9,13 @@ and this project adheres to
 
 # Unreleased
 
+## Fixed
+
+- runtime: the hashed duplicate key tracker (`USE_HASHED_DKT`) keeps the
+  original keys of normalized keys in a sharded map. With a single `Map`, a run
+  that normalizes most of its keys (Azure lowercases every key) failed every
+  step after ~16.7M keys with `RangeError: Map maximum size exceeded`.
+
 ## Changed
 
 - runtime: upload batch sizing and the upload body share one `JSON.stringify`
