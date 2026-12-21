@@ -2,7 +2,7 @@ import {
   IntegrationDuplicateKeyError,
   KeyNormalizationFunction,
 } from '@jupiterone/integration-sdk-core';
-import { DuplicateKeyTracker } from './duplicateKeyTracker';
+import { DuplicateKeyTracker, RegisterKeyOptions } from './duplicateKeyTracker';
 import { BigMap } from './utils/bigMap';
 
 const WORDS_PER_SLOT = 4;
@@ -54,7 +54,7 @@ export class HashedDuplicateKeyTracker implements DuplicateKeyTracker {
     );
   }
 
-  registerKey(_key: string) {
+  registerKey(_key: string, options?: RegisterKeyOptions) {
     if ((this.size + 1) / this.capacity > MAX_LOAD_FACTOR) {
       this.grow();
     }
@@ -72,7 +72,9 @@ export class HashedDuplicateKeyTracker implements DuplicateKeyTracker {
     this.slots.set(this.fingerprint, offset);
     this.size++;
 
-    if (normalizedKey !== _key) {
+    // Only `findEntity` reads the original key back, so relationship keys are not kept: with mixed-case keys they
+    // made up most of this map's memory.
+    if (normalizedKey !== _key && !options?.isRelationship) {
       this.originalKeys.set(normalizedKey, _key);
     }
   }

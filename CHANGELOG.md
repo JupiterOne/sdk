@@ -12,9 +12,12 @@ and this project adheres to
 ## Fixed
 
 - runtime: the hashed duplicate key tracker (`USE_HASHED_DKT`) keeps the
-  original keys of normalized keys in a sharded map. With a single `Map`, a run
-  that normalizes most of its keys (Azure lowercases every key) failed every
-  step after ~16.7M keys with `RangeError: Map maximum size exceeded`.
+  original form of normalized keys only for entities, in a sharded map. Before,
+  it kept every key, relationships included, in a single `Map`: a run that
+  normalizes most of its keys (Azure lowercases every key) failed every step
+  after ~16.7M keys with `RangeError: Map maximum size exceeded`, and those
+  relationship keys, never read back, used most of that memory.
+  `DuplicateKeyTracker.registerKey` takes an optional `{ isRelationship }`.
 
 ## Changed
 

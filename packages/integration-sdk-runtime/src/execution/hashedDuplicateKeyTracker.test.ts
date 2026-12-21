@@ -84,6 +84,25 @@ describe('HashedDuplicateKeyTracker', () => {
     },
   );
 
+  test('does not keep the original form of relationship keys', () => {
+    const tracker = new HashedDuplicateKeyTracker({
+      normalizationFunction: (_key) => _key.toLowerCase(),
+    });
+    tracker.registerKey('A|HAS|B', { isRelationship: true });
+    tracker.registerKey('Entity-A');
+
+    expect(tracker.hasKey('a|has|b')).toBeTrue();
+    expect(tracker.getGraphObjectMetadata('A|HAS|B')).toEqual('a|has|b');
+    expect(tracker.getGraphObjectMetadata('entity-a')).toEqual('Entity-A');
+    expect(() =>
+      tracker.registerKey('a|HAS|b', { isRelationship: true }),
+    ).toThrow(IntegrationDuplicateKeyError);
+    expect(() => tracker.registerKey('A|has|B')).toThrow(
+      IntegrationDuplicateKeyError,
+    );
+    expect((tracker as any).originalKeys.get('a|has|b')).toBeUndefined();
+  });
+
   test('cannot list encountered keys', () => {
     const tracker = new HashedDuplicateKeyTracker();
     tracker.registerKey('test-key-1');

@@ -9,9 +9,17 @@ import { BigMap } from './utils/bigMap';
 
 const DUPLICATE_KEY_TRACKER_DEFAULT_MAP_KEY_SPACE = 2_000_000;
 
+export interface RegisterKeyOptions {
+  /**
+   * The key belongs to a relationship. `getGraphObjectMetadata` only serves `findEntity`, so a tracker may skip
+   * keeping what it needs to answer it for this key.
+   */
+  isRelationship?: boolean;
+}
+
 export interface DuplicateKeyTracker {
   getEncounteredKeys(): string[][];
-  registerKey(_key: string): void;
+  registerKey(_key: string, options?: RegisterKeyOptions): void;
   getGraphObjectMetadata(_key: string): string | undefined;
   hasKey(_key: string): boolean;
 }
