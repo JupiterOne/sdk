@@ -19,6 +19,16 @@ and this project adheres to
   it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
 - runtime: a failed upload logs the entity and relationship counts instead of
   the whole batch.
+- runtime: common errors that are not `IntegrationError`s now get a specific
+  code and a fixed, customer-safe reason instead of `UNEXPECTED_ERROR`:
+  `REQUEST_TIMEOUT_ERROR` (timeouts, including `@lifeomic/attempt`
+  `ATTEMPT_TIMEOUT` and AWS SDK `TimeoutError`), `NETWORK_CONNECTION_ERROR`
+  (`ECONNRESET`, `ECONNREFUSED`, undici `fetch failed`/`terminated`, ...),
+  `HOST_NOT_FOUND_ERROR` (`ENOTFOUND`) and `INVALID_RESPONSE_FORMAT_ERROR` (an
+  HTML page parsed as JSON). The error's `cause` chain is checked too; for
+  undici errors a specific cause wins, and an unlisted cause code (TLS,
+  certificate, protocol) keeps `UNEXPECTED_ERROR`. The error's own message is
+  never shown, and logging is unchanged.
 - core: `createIntegrationEntity` checks source properties against a `Set` and
   builds its status regexes once, about 25% faster per entity.
 
@@ -28,6 +38,11 @@ and this project adheres to
   marked failed and its types partial, as intended, and keeps its timings.
   Before, the error handler threw `Node does not exist`, which rejected the
   whole run and skipped `summary.json`.
+- runtime: step and validation failure events now show the real error code and
+  message for subclasses of `IntegrationError` whose class name does not start
+  with `Integration` (for example
+  `RateLimitError extends IntegrationProviderAPIError`). They were shown as
+  `UNEXPECTED_ERROR`.
 - http-client: `withBaseUrl` no longer decodes the URL, so percent-encoded path
   and query values (`%2B`, `%26`, `%23`, `%2F`, `%25`) reach the provider
   unchanged. Before, `cursor=ab%2Bcd` was sent as `cursor=ab+cd` and a literal
