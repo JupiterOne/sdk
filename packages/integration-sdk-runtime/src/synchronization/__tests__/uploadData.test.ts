@@ -8,7 +8,10 @@ import { getApiBaseUrl, createApiClient } from '../../api';
 import { createIntegrationLogger } from '../../logger';
 
 import { uploadData, uploadGraphObjectData } from '../index';
-import { getExpectedRequestHeaders } from '../../../test/util/request';
+import {
+  getExpectedRequestHeaders,
+  postCalls,
+} from '../../../test/util/request';
 
 // Run the upload retry loop without waiting between attempts.
 jest.mock('@lifeomic/attempt', () =>
@@ -48,13 +51,13 @@ test('should retry a failed upload', async () => {
 
   const expectedRequestHeaders = getExpectedRequestHeaders();
 
-  expect(postSpy).toHaveBeenCalledWith(
+  expect(postCalls(postSpy)).toContainEqual([
     `/persister/synchronization/jobs/${job.id}/entities`,
     {
       entities: data,
     },
     expectedRequestHeaders,
-  );
+  ]);
 });
 
 test('should retry a failed upload and not log warn when error is a "CredentialsError"', async () => {
@@ -93,13 +96,13 @@ test('should retry a failed upload and not log warn when error is a "Credentials
 
   const expectedRequestHeaders = getExpectedRequestHeaders();
 
-  expect(postSpy).toHaveBeenCalledWith(
+  expect(postCalls(postSpy)).toContainEqual([
     `/persister/synchronization/jobs/${job.id}/entities`,
     {
       entities: data,
     },
     expectedRequestHeaders,
-  );
+  ]);
   expect(loggerWarnSpy).toHaveBeenCalledTimes(0);
 });
 

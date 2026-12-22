@@ -29,7 +29,11 @@ import { randomUUID as uuid } from 'crypto';
 import { createEventPublishingQueue } from './events';
 import { iterateParsedGraphFiles } from '..';
 import { shrinkBatchRawData } from './shrinkBatchRawData';
-import { batchGraphObjectsBySizeInBytes } from './batchBySize';
+import {
+  forgetSerializedGraphObject,
+  iterateGraphObjectBatchesBySizeInBytes,
+  serializeGraphObjects,
+} from './batchBySize';
 
 export { synchronizationApiError };
 export { createEventPublishingQueue } from './events';
@@ -551,11 +555,11 @@ export async function uploadDataChunk<
         },
         'Uploading data...',
       );
+      const body = serializeGraphObjects(type as string, batch);
+      batch.forEach(forgetSerializedGraphObject);
       await apiClient.post(
         `/persister/synchronization/jobs/${jobId}/${type as string}`,
-        {
-          [type]: batch,
-        },
+        body,
         {
           headers: {
             // Other headers applied at client creation are still maintained.
@@ -596,14 +600,12 @@ export async function uploadData<T extends UploadDataLookup, K extends keyof T>(
   data: T[K][],
   uploadBatchSizeInBytes?: number,
 ) {
-  const batches: T[K][][] = batchGraphObjectsBySizeInBytes(
-    data,
-    uploadBatchSizeInBytes || DEFAULT_UPLOAD_BATCH_SIZE_IN_BYTES,
-    logger,
-  );
-
   await pMap(
-    batches,
+    iterateGraphObjectBatchesBySizeInBytes<T, K>(
+      data,
+      uploadBatchSizeInBytes || DEFAULT_UPLOAD_BATCH_SIZE_IN_BYTES,
+      logger,
+    ),
     async (batch: T[K][]) => {
       if (batch.length) {
         await uploadDataChunk({

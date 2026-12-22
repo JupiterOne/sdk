@@ -9,16 +9,16 @@ and this project adheres to
 
 # Unreleased
 
-## Fixed
-
-- runtime: step and validation failure events now show the real error code and
-  message for subclasses of `IntegrationError` whose class name does not start
-  with `Integration` (for example
-  `RateLimitError extends IntegrationProviderAPIError`). They were shown as
-  `UNEXPECTED_ERROR`.
-
 ## Changed
 
+- runtime: upload batch sizing and the upload body share one `JSON.stringify`
+  per graph object, and batches are sized as they are uploaded instead of all at
+  once. Before, each object was stringified separately for sizing and for the
+  body.
+- runtime: `ApiClient.post` sends a string body as is instead of JSON-encoding
+  it, so the CLI CSV import sends raw CSV instead of a JSON-quoted string.
+- runtime: a failed upload logs the entity and relationship counts instead of
+  the whole batch.
 - runtime: common errors that are not `IntegrationError`s now get a specific
   code and a fixed, customer-safe reason instead of `UNEXPECTED_ERROR`:
   `REQUEST_TIMEOUT_ERROR` (timeouts, including `@lifeomic/attempt`
@@ -29,6 +29,66 @@ and this project adheres to
   undici errors a specific cause wins, and an unlisted cause code (TLS,
   certificate, protocol) keeps `UNEXPECTED_ERROR`. The error's own message is
   never shown, and logging is unchanged.
+- core: `createIntegrationEntity` checks source properties against a `Set` and
+  builds its status regexes once, about 25% faster per entity.
+
+## Fixed
+
+- runtime: when the upload at the end of a run fails, the last step that ran is
+  marked failed and its types partial, as intended, and keeps its timings.
+  Before, the error handler threw `Node does not exist`, which rejected the
+  whole run and skipped `summary.json`.
+- runtime: step and validation failure events now show the real error code and
+  message for subclasses of `IntegrationError` whose class name does not start
+  with `Integration` (for example
+  `RateLimitError extends IntegrationProviderAPIError`). They were shown as
+  `UNEXPECTED_ERROR`.
+- http-client: `withBaseUrl` no longer decodes the URL, so percent-encoded path
+  and query values (`%2B`, `%26`, `%23`, `%2F`, `%25`) reach the provider
+  unchanged. Before, `cursor=ab%2Bcd` was sent as `cursor=ab+cd` and a literal
+  `%` threw `URIError`.
+- http-client: error responses with a body over about 16 KB no longer stall
+  until the attempt timeout. The error body is read once, up to 64 KB, instead
+  of through `response.clone()`.
+- http-client: an attempt that hits the timeout is aborted, so it can no longer
+  keep retrying in the background next to the restarted cycle.
+- http-client: rate-limit throttling waits before the next request instead of
+  sleeping inside the attempt after a response arrives. Before, a reset longer
+  than the attempt timeout discarded the response and resent the request. The
+  wait also applies to retries and restarted cycles, and `withRateLimiting` now
+  wraps the whole retry cycle rather than each attempt.
+- http-client: `retryableRequestError` and `fatalRequestError` consume the
+  response body; read it before calling them if you need it.
+
+# 18.3.2 - 2026-12-02
+
+## Fixed
+
+- runtime: the logger's `err` serializer no longer runs `util.inspect` over the
+  error, which could include request headers held by an HTTP client error in the
+  `cause` chain. It writes `name`, `message`, `stack`, `code` and `signal` as
+  before, adds `status`, `statusText`, `method`, `url` and `endpoint` where the
+  error has them (URLs without query string or credentials), and nests up to
+  five causes under `cause`. String fields and event descriptions have
+  `Authorization`, `X-Api-Key`, `Bearer`/`Basic`/`SSWS`/`Token token=` values
+  and credential query parameters replaced with `[REDACTED]`. An `err` value
+  that is not an `Error` is reduced to the same fields instead of being logged
+  as is.
+
+# 18.3.1 - 2026-11-30
+
+## Fixed
+
+- runtime: a run empties the storage directory (`.j1-integration`) when it
+  starts instead of deleting it. Deleting it failed when the directory is a
+  mounted volume (`EBUSY`) or its parent is read-only (`EACCES`), which is how a
+  Kubernetes collector job pod runs as non-root with a read-only root
+  filesystem. Every run then aborted before its first step. A storage directory
+  that is a symlink to a directory is now emptied too (before, it was skipped
+  and the previous run's files stayed).
+- runtime: the on-disk duplicate key tracker (`USE_ON_DISK_DKT`) writes
+  `key-tracker.db` inside the storage directory in use, rather than always under
+  `<cwd>/.j1-integration`.
 
 # 18.3.0 - 2026-11-11
 

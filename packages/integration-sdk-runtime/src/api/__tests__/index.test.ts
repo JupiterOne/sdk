@@ -166,6 +166,23 @@ describe('ApiClient request behavior', () => {
     });
   });
 
+  test('gzips a string upload body as is', async () => {
+    const url =
+      '/persister/synchronization/jobs/478d5718-69a7-4204-90b7-7d9f01de374f/entities';
+    const body = '{"entities":[{"_key":"a"}]}';
+    await client(true).post(url, body);
+    expect(gunzipSync(lastRequest.body).toString()).toBe(body);
+  });
+
+  test('sends a string body raw, not JSON-quoted', async () => {
+    const csv = 'a,b\n1,2\n';
+    await client().post('/import', csv, {
+      headers: { 'Content-Type': 'text/csv' },
+    });
+    expect(lastRequest.headers['content-type']).toBe('text/csv');
+    expect(lastRequest.body.toString()).toBe(csv);
+  });
+
   test('does not gzip non-ingestion-service posts', async () => {
     await client(true).post('/other', { some: 'data' });
     expect(lastRequest.headers['content-encoding']).toBeUndefined();
