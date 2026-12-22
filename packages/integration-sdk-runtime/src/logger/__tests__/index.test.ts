@@ -578,19 +578,20 @@ describe('createErrorEventDescription', () => {
     );
   });
 
-  test('displays code and message from a subclass whose name does not start with "Integration"', () => {
+  test('displays code and redacted message from a subclass whose name does not start with "Integration"', () => {
     class RateLimitError extends IntegrationProviderAPIError {}
     class ServiceNowAPIError extends RateLimitError {}
     const error = new ServiceNowAPIError({
       endpoint: '/api/now/table/sys_user',
       status: 'ENOTFOUND',
-      statusText: 'getaddrinfo ENOTFOUND example.service-now.com',
+      statusText: 'refused Authorization: Bearer s3cret-token-value',
     });
 
     const { description } = createErrorEventDescription(error, 'testing');
     expect(description).toEqual(
-      `testing (errorCode="PROVIDER_API_ERROR", reason="${error.message}")`,
+      `testing (errorCode="PROVIDER_API_ERROR", reason="${error.message.replace('Bearer s3cret-token-value', '[REDACTED]')}")`,
     );
+    expect(description).not.toContain('s3cret');
   });
 
   test('does not treat a non-integration error with a code as an integration error', () => {
