@@ -190,7 +190,7 @@ export function createStepJobState({
   };
 
   function registerRelationshipInTrackers(r: Relationship) {
-    duplicateKeyTracker.registerKey(r._key);
+    duplicateKeyTracker.registerKey(r._key, { isRelationship: true });
     typeTracker.addStepGraphObjectType({
       stepId,
       _type: r._type,

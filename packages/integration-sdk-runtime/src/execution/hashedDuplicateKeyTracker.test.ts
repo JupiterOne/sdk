@@ -55,6 +55,53 @@ describe('HashedDuplicateKeyTracker', () => {
     );
   });
 
+  test('keeps original keys past one map shard', () => {
+    const tracker = new HashedDuplicateKeyTracker({
+      normalizationFunction: (_key) => _key.toLowerCase(),
+      originalKeysMapKeySpace: 10,
+    });
+    const keys = Array.from({ length: 35 }, (_, i) => `Key-${i}`);
+    keys.forEach((key) => tracker.registerKey(key));
+
+    expect((tracker as any).originalKeys.getMapsLength()).toEqual(4);
+    expect(
+      keys.every(
+        (key) => tracker.getGraphObjectMetadata(key.toUpperCase()) === key,
+      ),
+    ).toBeTrue();
+    expect(() => tracker.registerKey('KEY-0')).toThrow(
+      IntegrationDuplicateKeyError,
+    );
+  });
+
+  test.each([0, -1, 1.5])(
+    'rejects an original keys shard size of %p',
+    (originalKeysMapKeySpace) => {
+      expect(
+        () => new HashedDuplicateKeyTracker({ originalKeysMapKeySpace }),
+      ).toThrow('originalKeysMapKeySpace must be a positive integer');
+    },
+  );
+
+  test('does not keep the original form of relationship keys', () => {
+    const tracker = new HashedDuplicateKeyTracker({
+      normalizationFunction: (_key) => _key.toLowerCase(),
+    });
+    tracker.registerKey('A|HAS|B', { isRelationship: true });
+    tracker.registerKey('Entity-A');
+
+    expect(tracker.hasKey('a|has|b')).toBeTrue();
+    expect(tracker.getGraphObjectMetadata('A|HAS|B')).toEqual('a|has|b');
+    expect(tracker.getGraphObjectMetadata('entity-a')).toEqual('Entity-A');
+    expect(() =>
+      tracker.registerKey('a|HAS|b', { isRelationship: true }),
+    ).toThrow(IntegrationDuplicateKeyError);
+    expect(() => tracker.registerKey('A|has|B')).toThrow(
+      IntegrationDuplicateKeyError,
+    );
+    expect((tracker as any).originalKeys.get('a|has|b')).toBeUndefined();
+  });
+
   test('cannot list encountered keys', () => {
     const tracker = new HashedDuplicateKeyTracker();
     tracker.registerKey('test-key-1');

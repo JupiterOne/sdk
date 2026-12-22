@@ -8,6 +8,7 @@ export { loadConfigFromEnvironmentVariables } from './config';
 export { TypeTracker, MemoryDataStore } from './jobState';
 export {
   DuplicateKeyTracker,
+  RegisterKeyOptions,
   InMemoryDuplicateKeyTracker,
 } from './duplicateKeyTracker';
 export { HashedDuplicateKeyTracker } from './hashedDuplicateKeyTracker';

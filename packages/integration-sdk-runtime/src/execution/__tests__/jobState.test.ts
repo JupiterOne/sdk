@@ -9,6 +9,7 @@ import {
   DuplicateEntityReport,
   InMemoryDuplicateKeyTracker,
 } from '../duplicateKeyTracker';
+import { HashedDuplicateKeyTracker } from '../hashedDuplicateKeyTracker';
 import { randomUUID as uuid } from 'crypto';
 import { FileSystemGraphObjectStore } from '../../storage';
 import { vol } from 'memfs';
@@ -154,6 +155,33 @@ describe('#findEntity', () => {
     expect(await jobState.findEntity('inconsistent-CASING')).toStrictEqual(
       entity,
     );
+  });
+
+  test('finds a mixed-case entity with the hashed tracker and does not keep relationship keys', async () => {
+    const duplicateKeyTracker = new HashedDuplicateKeyTracker({
+      normalizationFunction: (_key) => _key.toLowerCase(),
+    });
+    const registerKey = jest.spyOn(duplicateKeyTracker, 'registerKey');
+    const jobState = createTestStepJobState({ duplicateKeyTracker });
+
+    const entity: Entity = {
+      _type: 'a_entity',
+      _class: 'A',
+      _key: 'INCONSISTENT-casing',
+    };
+    await jobState.addEntity(entity);
+    await jobState.addRelationship(
+      createTestRelationship({ _key: 'Mixed|HAS|Case' }),
+    );
+
+    expect(await jobState.findEntity('inconsistent-CASING')).toStrictEqual(
+      entity,
+    );
+    expect(jobState.hasKey('mixed|has|case')).toBeTrue();
+    expect(registerKey).toHaveBeenCalledWith('INCONSISTENT-casing');
+    expect(registerKey).toHaveBeenCalledWith('Mixed|HAS|Case', {
+      isRelationship: true,
+    });
   });
 
   test('should return "null" if entity not found', async () => {

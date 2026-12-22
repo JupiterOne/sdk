@@ -142,7 +142,7 @@ export abstract class BaseAPIClient {
   protected withBaseUrl(endpoint: string): string {
     const url = new URL(this.baseUrl);
     const [path, ...query] = endpoint.split('#')[0].split('?');
-    url.pathname = joinPath(url.pathname, path);
+    url.pathname = joinPath(url.pathname, path || (query.length ? '/' : ''));
     if (query.length) url.search = query.join('?');
     return url.toString();
   }
@@ -365,6 +365,9 @@ export abstract class BaseAPIClient {
             } else {
               await this.retryErrorHandler(err, context);
             }
+            if (!context.aborted && context.attemptsRemaining !== 0) {
+              await this.waitForRateLimitReset();
+            }
           },
           handleTimeout: async (attemptContext, options) => {
             controller.abort();
@@ -378,6 +381,7 @@ export abstract class BaseAPIClient {
                 'Hit a timeout, restarting request retry cycle.',
               );
 
+              await this.waitForRateLimitReset();
               return await doRequest(++timeoutRetryAttempt);
             } else {
               this.logger.warn(
@@ -575,8 +579,7 @@ export abstract class BaseAPIClient {
   protected async withRateLimiting(
     fn: () => Promise<Response>,
   ): Promise<Response> {
-    const waitMs = this.rateLimitedUntil - Date.now();
-    if (waitMs > 0) await sleep(waitMs);
+    await this.waitForRateLimitReset();
     const response = await fn();
     if (!this.rateLimitThrottling) {
       return response;
@@ -613,6 +616,11 @@ export abstract class BaseAPIClient {
       }
     }
     return response;
+  }
+
+  private async waitForRateLimitReset(): Promise<void> {
+    const waitMs = this.rateLimitedUntil - Date.now();
+    if (waitMs > 0) await sleep(waitMs);
   }
 
   private parseRateLimitHeaders(headers: Headers): {

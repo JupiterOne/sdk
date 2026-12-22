@@ -153,6 +153,7 @@ describe('#createQueuedStepGraphObjectDataUploader', () => {
     let numQueued = 0;
 
     const logger = createMockIntegrationLogger();
+    const warnSpy = jest.spyOn(logger, 'warn');
 
     const uploader = createQueuedStepGraphObjectDataUploader({
       logger,
@@ -193,6 +194,10 @@ describe('#createQueuedStepGraphObjectDataUploader', () => {
         ),
       );
     }
+    expect(warnSpy).toHaveBeenCalledWith(
+      { err: expect.any(Error), stepId, entityCount: 2, relationshipCount: 2 },
+      'Error uploading graph object data batch',
+    );
   });
 });
 
