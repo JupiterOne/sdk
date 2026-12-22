@@ -503,6 +503,36 @@ describe('findEntity', () => {
     );
     expect(entityOnDiskLocationMapGetSpy).toHaveLastReturnedWith(undefined);
   });
+
+  test('returns the exact entity for every flushed key across files and types', async () => {
+    const { storageDirectoryPath, store } = setupFileSystemObjectStore({
+      graphObjectFileSize: 100,
+    });
+    const entities = times(1_000, (i) =>
+      createTestEntity({ _type: `type_${i % 3}` }),
+    );
+    await store.addEntities(storageDirectoryPath, entities);
+    await store.flushEntitiesToDisk(undefined, true);
+
+    for (const entity of entities) {
+      await expect(store.findEntity(entity._key)).resolves.toEqual(entity);
+    }
+    await expect(store.findEntity(uuid())).resolves.toBeUndefined();
+  });
+
+  test('returns undefined when the location on disk holds a different _key', async () => {
+    const { storageDirectoryPath, store } = setupFileSystemObjectStore();
+    const entity = createTestEntity();
+    await store.addEntities(storageDirectoryPath, [entity]);
+    await store.flushEntitiesToDisk(undefined, true);
+
+    const { graphDataPath } = (store as any).entityOnDiskLocationMap.get(
+      entity._key,
+    );
+    (store as any).entityOnDiskLocationMap.set('ghost', graphDataPath, 0);
+
+    await expect(store.findEntity('ghost')).resolves.toBeUndefined();
+  });
 });
 
 describe('iterateEntities', () => {

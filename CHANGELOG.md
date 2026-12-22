@@ -9,7 +9,22 @@ and this project adheres to
 
 # Unreleased
 
+## Fixed
+
+- runtime: the hashed duplicate key tracker (`USE_HASHED_DKT`) keeps the
+  original form of normalized keys only for entities, in a sharded map. Before,
+  it kept every key, relationships included, in a single `Map`: a run that
+  normalizes most of its keys (Azure lowercases every key) failed every step
+  after ~16.7M keys with `RangeError: Map maximum size exceeded`, and those
+  relationship keys, never read back, used most of that memory.
+  `DuplicateKeyTracker.registerKey` takes an optional `{ isRelationship }`.
+
 ## Changed
+
+- runtime: `FileSystemGraphObjectStore` finds flushed entities through a hashed
+  index that stores a 128-bit fingerprint of each `_key` instead of the key
+  string, and each file path once instead of once per entity. `findEntity`
+  checks the `_key` it reads back and returns `undefined` on a mismatch.
 
 - runtime: upload batch sizing and the upload body share one `JSON.stringify`
   per graph object, and batches are sized as they are uploaded instead of all at
