@@ -19,6 +19,11 @@ and this project adheres to
 
 - runtime: the `Step summary` and `Failed step summary` logs are written at info
   level whatever `LOG_LEVEL` is set to. Other logs still follow `LOG_LEVEL`.
+
+# 18.3.5 - 2026-12-21
+
+## Changed
+
 - runtime: upload batch sizing and the upload body share one `JSON.stringify`
   per graph object, and batches are sized as they are uploaded instead of all at
   once. Before, each object was stringified separately for sizing and for the
