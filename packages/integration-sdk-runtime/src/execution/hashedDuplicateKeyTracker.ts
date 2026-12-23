@@ -2,11 +2,17 @@ import {
   IntegrationDuplicateKeyError,
   KeyNormalizationFunction,
 } from '@jupiterone/integration-sdk-core';
-import { DuplicateKeyTracker } from './duplicateKeyTracker';
+import { DuplicateKeyTracker, RegisterKeyOptions } from './duplicateKeyTracker';
+import { BigMap } from './utils/bigMap';
 
 const WORDS_PER_SLOT = 4;
 const DEFAULT_INITIAL_CAPACITY = 1 << 16;
 const MAX_LOAD_FACTOR = 0.7;
+/**
+ * Entries per `Map` shard of the original keys. A single `Map` throws `RangeError: Map maximum size exceeded` past
+ * 2^24 (~16.7M) entries, which a run that normalizes most of its keys reaches.
+ */
+const DEFAULT_ORIGINAL_KEYS_MAP_KEY_SPACE = 2_000_000;
 
 /**
  * Tracks a 128-bit MurmurHash3 fingerprint of each normalized key instead of the key itself, using ~16 bytes per key
@@ -14,7 +20,7 @@ const MAX_LOAD_FACTOR = 0.7;
  */
 export class HashedDuplicateKeyTracker implements DuplicateKeyTracker {
   private readonly normalizationFunction: KeyNormalizationFunction;
-  private readonly originalKeys = new Map<string, string>();
+  private readonly originalKeys: BigMap<string, string>;
   private readonly fingerprint = new Uint32Array(WORDS_PER_SLOT);
   private capacity: number;
   private slots: Uint32Array;
@@ -23,9 +29,19 @@ export class HashedDuplicateKeyTracker implements DuplicateKeyTracker {
   constructor(params?: {
     normalizationFunction?: KeyNormalizationFunction;
     initialCapacity?: number;
+    originalKeysMapKeySpace?: number;
   }) {
     this.normalizationFunction =
       params?.normalizationFunction || ((_key) => _key);
+    const originalKeysMapKeySpace =
+      params?.originalKeysMapKeySpace ?? DEFAULT_ORIGINAL_KEYS_MAP_KEY_SPACE;
+    if (
+      !Number.isInteger(originalKeysMapKeySpace) ||
+      originalKeysMapKeySpace < 1
+    ) {
+      throw new Error('originalKeysMapKeySpace must be a positive integer');
+    }
+    this.originalKeys = new BigMap<string, string>(originalKeysMapKeySpace);
     this.capacity = nextPowerOfTwo(
       params?.initialCapacity ?? DEFAULT_INITIAL_CAPACITY,
     );
@@ -38,7 +54,7 @@ export class HashedDuplicateKeyTracker implements DuplicateKeyTracker {
     );
   }
 
-  registerKey(_key: string) {
+  registerKey(_key: string, options?: RegisterKeyOptions) {
     if ((this.size + 1) / this.capacity > MAX_LOAD_FACTOR) {
       this.grow();
     }
@@ -56,7 +72,9 @@ export class HashedDuplicateKeyTracker implements DuplicateKeyTracker {
     this.slots.set(this.fingerprint, offset);
     this.size++;
 
-    if (normalizedKey !== _key) {
+    // Only `findEntity` reads the original key back, so relationship keys are not kept: with mixed-case keys they
+    // made up most of this map's memory.
+    if (normalizedKey !== _key && !options?.isRelationship) {
       this.originalKeys.set(normalizedKey, _key);
     }
   }
