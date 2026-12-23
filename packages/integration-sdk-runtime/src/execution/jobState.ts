@@ -83,6 +83,17 @@ export class TypeTracker {
 
     return stepSummary;
   }
+
+  /** Entities plus relationships the step has added so far. */
+  countStepRecords(stepId: string): number {
+    let total = 0;
+    for (const summary of this.graphObjectTypeSummaryByStep
+      .get(stepId)
+      ?.values() ?? []) {
+      total += summary.total;
+    }
+    return total;
+  }
 }
 
 export class MemoryDataStore {

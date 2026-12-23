@@ -366,6 +366,15 @@ export function executeStepDependencyGraph<
 
       const { logger } = context;
 
+      // Lets log queries total what each ingestion source collects without a
+      // step-to-source lookup. Not every step has a source.
+      const ingestionSourceLogFields = step.ingestionSourceId
+        ? { ingestionSourceId: step.ingestionSourceId }
+        : {};
+      // Summaries measure what a step collected, so they are logged even when
+      // LOG_LEVEL would drop an info line. `child` leaves `logger` as it was.
+      const summaryLogger = logger.child({ level: 'info' });
+
       logger.stepStart(step);
       const startTime = Date.now();
 
@@ -399,21 +408,26 @@ export function executeStepDependencyGraph<
         const stepDuration = Date.now() - startTime;
         context.logger.stepSuccess(step);
 
-        logger.info(
+        summaryLogger.info(
           {
             status,
             stepId,
+            ...ingestionSourceLogFields,
             summary: typeTracker.summarizeStep(stepId),
+            // `summary` is keyed by type, which a log query cannot add up.
+            recordCount: typeTracker.countStepRecords(stepId),
             duration: stepDuration,
           },
           'Step summary',
         );
       } catch (err) {
         const stepDuration = Date.now() - startTime;
-        logger.info(
+        summaryLogger.info(
           {
             stepId,
+            ...ingestionSourceLogFields,
             summary: typeTracker.summarizeStep(stepId),
+            recordCount: typeTracker.countStepRecords(stepId),
             duration: stepDuration,
           },
           'Failed step summary',

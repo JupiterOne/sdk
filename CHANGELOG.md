@@ -9,6 +9,17 @@ and this project adheres to
 
 # Unreleased
 
+## Added
+
+- runtime: the `Step summary` and `Failed step summary` logs include
+  `recordCount` (entities plus relationships the step added) and, for steps that
+  have one, `ingestionSourceId`.
+
+## Changed
+
+- runtime: the `Step summary` and `Failed step summary` logs are written at info
+  level whatever `LOG_LEVEL` is set to. Other logs still follow `LOG_LEVEL`.
+
 # 18.3.5 - 2026-12-21
 
 ## Changed
