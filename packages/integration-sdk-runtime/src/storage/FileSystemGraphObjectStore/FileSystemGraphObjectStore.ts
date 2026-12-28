@@ -14,6 +14,7 @@ import {
 } from '@jupiterone/integration-sdk-core';
 
 import { flushDataToDisk } from './flushDataToDisk';
+import { EntityLocationIndex } from './entityLocationIndex';
 import {
   iterateEntityTypeIndex,
   iterateRelationshipTypeIndex,
@@ -22,7 +23,6 @@ import {
 import { InMemoryGraphObjectStore } from '../memory';
 import { FlushedEntityData } from '../types';
 import { getRootStorageAbsolutePath } from '../../fileSystem';
-import { BigMap } from '../../execution/utils/bigMap';
 import { chunk, min } from 'lodash';
 import { DEFAULT_UPLOAD_BATCH_SIZE_IN_BYTES } from '../../synchronization';
 
@@ -112,21 +112,6 @@ function integrationStepsToGraphObjectIndexMetadataMap(
   return stepIdToGraphObjectIndexMetadataMap;
 }
 
-/**
- * After entities are flushed from the local in-memory graph object store, most are
- * placed on disk. (With the exception of entities whose metadata includes
- * `{ indexMetadata: { enabled: false }}`).
- *
- * This map allows us to more efficiently retrieve those entities using the `findEntity()` method,
- * using their file path and index.
- */
-type GraphObjectLocationOnDisk = {
-  graphDataPath: string;
-  index: number;
-};
-
-const ENTITY_LOCATION_ON_DISK_DEFAULT_MAP_KEY_SPACE = 2000000;
-
 export class FileSystemGraphObjectStore implements GraphObjectStore {
   private readonly semaphore: Sema;
   private readonly localGraphObjectStore = new InMemoryGraphObjectStore();
@@ -137,10 +122,7 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
     string,
     GraphObjectIndexMetadataMap
   >;
-  private readonly entityOnDiskLocationMap = new BigMap<
-    string,
-    GraphObjectLocationOnDisk
-  >(ENTITY_LOCATION_ON_DISK_DEFAULT_MAP_KEY_SPACE);
+  private readonly entityOnDiskLocationMap = new EntityLocationIndex();
   private readonly logger?: IntegrationLogger;
 
   constructor(params?: FileSystemGraphObjectStoreParams) {
@@ -212,7 +194,8 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
     const { entities } = await readGraphObjectFile<FlushedEntityData>({
       filePath,
     });
-    return entities[entityLocationOnDisk.index];
+    const entity = entities[entityLocationOnDisk.index];
+    return entity?._key === _key ? entity : undefined;
   }
 
   async iterateEntities<T extends Entity = Entity>(
@@ -360,10 +343,11 @@ export class FileSystemGraphObjectStore implements GraphObjectStore {
                   collection,
                 } of graphObjectsToFilePaths) {
                   for (const [index, e] of collection.entries()) {
-                    this.entityOnDiskLocationMap.set(e._key, {
+                    this.entityOnDiskLocationMap.set(
+                      e._key,
                       graphDataPath,
                       index,
-                    });
+                    );
                   }
                 }
 

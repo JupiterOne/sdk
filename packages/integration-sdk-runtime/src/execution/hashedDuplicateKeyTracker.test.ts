@@ -1,8 +1,6 @@
 import { IntegrationDuplicateKeyError } from '@jupiterone/integration-sdk-core';
-import {
-  HashedDuplicateKeyTracker,
-  murmurHash3x86128,
-} from './hashedDuplicateKeyTracker';
+import { HashedDuplicateKeyTracker } from './hashedDuplicateKeyTracker';
+import { murmurHash3x86128 } from './utils/hashedKeyTable';
 
 describe('HashedDuplicateKeyTracker', () => {
   test('has key returns true only for registered keys', () => {
@@ -65,6 +63,7 @@ describe('HashedDuplicateKeyTracker', () => {
     const keys = Array.from({ length: 35 }, (_, i) => `Key-${i}`);
     keys.forEach((key) => tracker.registerKey(key));
 
+    expect((tracker as any).originalKeys.getMapsLength()).toEqual(4);
     expect(
       keys.every(
         (key) => tracker.getGraphObjectMetadata(key.toUpperCase()) === key,
