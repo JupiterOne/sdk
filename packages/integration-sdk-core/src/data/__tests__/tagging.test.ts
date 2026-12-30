@@ -73,6 +73,24 @@ describe('assignTags', () => {
     });
   });
 
+  test('appends new tag names without duplicating existing tags', () => {
+    assignTags(entity, ['Existing']);
+    assignTags(entity, { Owner: 'true' });
+    assignTags(entity, { Owner: 'true', Production: '' });
+
+    expect(entity.tags).toEqual(['Existing', 'Owner', 'Production']);
+  });
+
+  test('setting a tag to false keeps its name in .tags', () => {
+    assignTags(entity, { Owner: 'true' });
+    assignTags(entity, { Owner: 'false', Production: 'true' });
+
+    expect(entity).toMatchObject({
+      'tag.Owner': false,
+      tags: ['Owner', 'Production'],
+    });
+  });
+
   test('tags with "" value have property name added to .tags', () => {
     assignTags(entity, [{ Key: 'Production', Value: '' }]);
     expect(entity).toMatchObject({
