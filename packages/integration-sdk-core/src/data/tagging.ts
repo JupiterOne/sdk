@@ -139,6 +139,7 @@ function assignTagMap(
   }
 
   if (tags.length > 0) {
-    entity.tags = tags;
+    const existingTags = Array.isArray(entity.tags) ? entity.tags : [];
+    entity.tags = [...new Set([...existingTags, ...tags])];
   }
 }
